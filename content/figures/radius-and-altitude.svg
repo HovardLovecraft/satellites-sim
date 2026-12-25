@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 280">
+  <title>The distance r runs from the centre of Earth to the satellite. It is the radius of Earth, 6,378 km, plus the altitude, 420 km. Gravity points along it towards the centre, and the speed v points sideways, at a right angle to it.</title>
+  <defs>
+    <marker id="radius-and-altitude-satellite" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--sim-satellite)"/></marker>
+    <marker id="radius-and-altitude-force" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--sim-force)"/></marker>
+  </defs>
+  <circle cx="56" cy="226" r="112" fill="var(--sim-earth)"/>
+  <circle cx="56" cy="226" r="164" fill="none" stroke="var(--sim-orbit)" stroke-width="1.5"/>
+  <path d="M56 226 L144.3 157.0" stroke="var(--sim-ink)" stroke-width="2"/>
+  <path d="M144.3 157.0 L185.2 125.0" stroke="var(--sim-ink)" stroke-width="2" stroke-dasharray="3 4"/>
+  <path d="M155.1 152.9 L228 180" stroke="var(--sim-muted)" stroke-width="1"/>
+  <circle cx="56" cy="226" r="3.5" fill="var(--sim-ink)"/>
+  <path d="M185.2 125.0 l-35.7 -45.7" stroke="var(--sim-satellite)" stroke-width="2.5" marker-end="url(#radius-and-altitude-satellite)"/>
+  <path d="M185.2 125.0 l-28.4 22.2" stroke="var(--sim-force)" stroke-width="3" marker-end="url(#radius-and-altitude-force)"/>
+  <circle cx="185.2" cy="125.0" r="7" fill="var(--sim-satellite)"/>
+  <g fill="var(--sim-ink)">
+    <text x="66" y="248">radius of Earth</text>
+    <text x="66" y="266">6,378 km</text>
+    <text x="199.2" y="127.0">satellite</text>
+    <text x="232" y="184">altitude, 420 km</text>
+    <text x="232" y="222">r = 6,378 + 420</text>
+    <text x="232" y="240">= 6,798 km</text>
+    <text x="149.5" y="69.3" text-anchor="middle" fill="var(--sim-satellite)">speed v</text>
+    <text x="136.3" y="137.0" text-anchor="end" fill="var(--sim-force)">gravity</text>
+  </g>
+</svg>

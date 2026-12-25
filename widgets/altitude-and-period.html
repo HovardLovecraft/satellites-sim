@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Race the ISS</title>
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/theme.css">
+<link rel="stylesheet" href="../assets/sim.css">
+<script src="../assets/motion.js"></script>
+</head>
+<body data-autoplay>
+<h1>Race the ISS</h1>
+<canvas id="view" style="height: 22rem" role="img" aria-label="Earth from above the North Pole, to scale, with two satellites circling it: the ISS at 420 km and one at the altitude you choose."></canvas>
+<div class="sim-controls">
+  <label>Altitude <output id="altitude-value"></output>
+    <input id="altitude" type="range" min="0" max="1000" step="1"></label>
+</div>
+<div class="sim-presets" role="group" aria-label="Altitudes of real satellites">
+  <button type="button" data-altitude="420">ISS</button>
+  <button type="button" data-altitude="2000">2,000 km</button>
+  <button type="button" data-altitude="20200">GPS</button>
+  <button type="button" data-altitude="35786">Geostationary</button>
+</div>
+<dl class="sim-readouts">
+  <div><dt>Speed</dt><dd id="speed"></dd></div>
+  <div><dt>One lap (period)</dt><dd id="period"></dd></div>
+  <div><dt>Laps in 24 hours</dt><dd id="laps"></dd></div>
+  <div><dt>Gravity up there</dt><dd id="gravity"></dd></div>
+</dl>
+<p id="explain"></p>
+<p class="sim-note">One second here is 20 minutes in space. The bright trail behind each satellite is the distance it covered in the last 10 minutes.</p>
+<script src="../assets/js/sim.js"></script>
+<script src="../assets/js/orbit.js"></script>
+<script>
+  const LOW = 200, HIGH = 36000;              // km, the ends of the slider
+  const RATE = 1200;                          // seconds in space per second on the screen
+  const TRAIL = 600;                          // s
+  const ISS = circularOrbit(420);
+  const NAMES = { 420: "The ISS", 20200: "A GPS satellite", 35786: "A geostationary satellite" };
+  const canvas = document.getElementById("view");
+  const slider = document.getElementById("altitude");
+  let altitude, orbit, time = 0, scale = null;
+
+  // The slider is logarithmic: 200 to 2,000 km takes as much room as 2,000 to 20,000 km.
+  function sliderToAltitude(position) {
+    const km = LOW * (HIGH / LOW) ** (position / 1000);
+    const step = km < 2000 ? 10 : 100;
+    return Math.round(km / step) * step;
+  }
+  const altitudeToSlider = (km) => 1000 * Math.log(km / LOW) / Math.log(HIGH / LOW);
+
+  function draw(dt) {
+    time += dt * RATE;
+    const { ctx, width, height } = fitCanvas(canvas);
+    const cx = width / 2, cy = height / 2;
+    const target = (Math.min(width, height) / 2 - 26) / Math.max(orbit.radius, ISS.radius);
+    scale = scale === null || !dt ? target : scale + (target - scale) * Math.min(1, dt * 5);
+
+    traceCircle(ctx, cx, cy, EARTH.radius * scale);
+    ctx.fillStyle = simColor("earth");
+    ctx.fill();
+    if (EARTH.radius * scale > 30) drawLabel(ctx, "Earth", cx, cy + 5, { align: "center" });
+
+    // Both start at the top and fly counterclockwise, as seen from above the North Pole.
+    function satellite(one, label, main) {
+      const r = one.radius * scale;
+      const angle = -Math.PI / 2 - 2 * Math.PI * time / one.period;
+      const trail = 2 * Math.PI * Math.min(time, TRAIL) / one.period;
+      traceCircle(ctx, cx, cy, r);
+      ctx.strokeStyle = simColor(main ? "orbit" : "muted");
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, angle, angle + trail);
+      ctx.strokeStyle = simColor("satellite");
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      const x = cx + r * Math.cos(angle), y = cy + r * Math.sin(angle);
+      traceCircle(ctx, x, y, main ? 7 : 5);
+      ctx.fillStyle = main ? simColor("satellite") : simColor("space");
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      // The name goes outside the orbit; the one of the ISS goes on Earth when Earth is large.
+      const inside = !main && EARTH.radius * scale > 70;
+      const away = inside ? -26 : 15;
+      const align = inside || Math.abs(Math.cos(angle)) < 0.2 ? "center" : Math.cos(angle) > 0 ? "left" : "right";
+      const textX = cx + (r + away) * Math.cos(angle), textY = cy + (r + away) * Math.sin(angle) + 5;
+      const room = align === "left" ? width - textX : align === "right" ? textX : Infinity;
+      if (room > ctx.measureText(label).width + 4) drawLabel(ctx, label, textX, textY, { align });
+      else drawLabel(ctx, label, x, y - 14, { align: "center" });   // a narrow screen: above the dot
+    }
+    const same = altitude === 420;
+    if (!same) satellite(ISS, "ISS", false);
+    satellite(orbit, same ? "ISS" : formatKm(altitude), true);
+
+    const laps = (one) => (time / one.period).toFixed(2);
+    drawLabel(ctx, `time ${formatDuration(time)}`, 4, 18);
+    drawLabel(ctx, `ISS: ${laps(ISS)} laps`, 4, height - 8);
+    if (!same) drawLabel(ctx, `${formatKm(altitude)}: ${laps(orbit)} laps`, width - 4, height - 8, { align: "right" });
+  }
+
+  function choose(km) {
+    altitude = km;
+    orbit = circularOrbit(km);
+    time = 0;
+    const name = NAMES[km] ?? "A satellite";
+    const { speed, period } = orbit;
+    const ratio = period / ISS.period;
+    slider.setAttribute("aria-valuetext", formatKm(km));
+    document.getElementById("altitude-value").textContent = formatKm(km);
+    document.getElementById("speed").textContent = `${speed.toFixed(2)} km/s`;
+    document.getElementById("period").textContent = formatDuration(period);
+    document.getElementById("laps").textContent = (86400 / period).toFixed(1);
+    document.getElementById("gravity").textContent = `${(100 * gravity(km) / gravity(0)).toFixed(0)}% of ground`;
+    document.getElementById("explain").textContent =
+      `${name} at ${formatKm(km)} flies at ${speed.toFixed(2)} km/s and needs ${formatDuration(period)} for one lap.` +
+      (km === 420 ? " Move the slider to send a second satellite higher."
+        : ` In that time the ISS flies ${ratio.toFixed(1)} laps.`);
+    Motion.redraw();
+  }
+
+  slider.addEventListener("input", () => choose(sliderToAltitude(Number(slider.value))));
+  for (const button of document.querySelectorAll("[data-altitude]")) {
+    button.addEventListener("click", () => {
+      slider.value = altitudeToSlider(Number(button.dataset.altitude));
+      choose(Number(button.dataset.altitude));
+    });
+  }
+  slider.value = altitudeToSlider(20200);
+  choose(20200);
+  Motion.loop(draw);
+</script>
+</body>
+</html>

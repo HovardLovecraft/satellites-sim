@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Newton's cannon</title>
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/theme.css">
+<link rel="stylesheet" href="../assets/sim.css">
+<script src="../assets/motion.js"></script>
+</head>
+<body>
+<h1>Newton's cannon</h1>
+<canvas id="view" style="height: 25rem" role="img" aria-label="Earth seen from the side, with a cannon on top of a mountain 420 km high. The paths of the balls it fires sideways are drawn around Earth."></canvas>
+<div class="sim-controls">
+  <label>Launch speed <output id="speed-value"></output>
+    <input id="speed" type="range" min="1" max="12" step="0.01" value="7.66"></label>
+  <button id="fire" type="button">Fire</button>
+</div>
+<div class="sim-presets" role="group" aria-label="Fire at an example speed">
+  <button type="button" data-speed="7">7 km/s</button>
+  <button type="button" data-speed="7.66">7.66 km/s</button>
+  <button type="button" data-speed="9">9 km/s</button>
+  <button type="button" data-speed="11">11 km/s</button>
+</div>
+<p id="explain">The balls fired at 3, 6 and 7 km/s have already hit the ground. Press Fire to see what 7.66 km/s does.</p>
+<script src="../assets/js/sim.js"></script>
+<script src="../assets/js/orbit.js"></script>
+<script>
+  const MOUNTAIN = 420;                       // km
+  const START = EARTH.radius + MOUNTAIN;      // km from the centre of Earth
+  const PICTURE = 45000;                      // km from the centre of Earth: the widest view
+  const AIR = 100;                            // km: below this, air would stop the ball
+  const canvas = document.getElementById("view");
+  const slider = document.getElementById("speed");
+  const explain = document.getElementById("explain");
+
+  // A shot: its path, where it ends (an angle) and when (seconds after launch).
+  function makeShot(speed) {
+    const path = coast(START, speed);
+    const landing = landingAngle(path);
+    if (landing === null && path.opposite <= PICTURE) {
+      return { speed, path, landing, end: 2 * Math.PI, duration: path.period };
+    }
+    let angle = 0, duration = 0;              // fly until it lands or leaves the picture
+    while (landing === null ? coastRadius(path, angle) < PICTURE * 1.2 : angle < landing) {
+      angle = coastAngle(path, angle, 10);
+      duration += 10;
+    }
+    return { speed, path, landing, end: landing ?? angle, duration };
+  }
+
+  const earlier = [3, 6, 7].map(makeShot);
+  let shot = null, time = 0, angle = 0;       // the ball in flight
+  let view = null;                            // { scale, middle }, eased towards the target
+
+  // Fit the whole path of the latest shot into the canvas.
+  function targetView(width, height) {
+    const path = (shot ?? earlier.at(-1)).path;
+    const bottom = Math.max(EARTH.radius, Math.min(path.opposite, PICTURE));
+    const half = Math.max(START, Math.sqrt(START * bottom));
+    const scale = Math.min((height - 60) / (START + bottom), (width - 40) / (2 * half));
+    return { scale, middle: (START - bottom) / 2 };
+  }
+
+  function draw(dt) {
+    const { ctx, width, height } = fitCanvas(canvas);
+    const target = targetView(width, height);
+    const ease = view && dt ? Math.min(1, dt * 5) : 1;
+    view = view ?? target;
+    view = {
+      scale: view.scale + (target.scale - view.scale) * ease,
+      middle: view.middle + (target.middle - view.middle) * ease,
+    };
+    const { scale } = view;
+    const cx = width / 2, cy = height / 2 + view.middle * scale;
+    const at = (radius, a) => [cx + radius * scale * Math.sin(a), cy - radius * scale * Math.cos(a)];
+
+    if (shot && dt) {
+      const step = dt * shot.duration / (shot.landing === null ? 7 : 3);
+      time = Math.min(shot.duration, time + step);
+      angle = Math.min(shot.end, coastAngle(shot.path, angle, step));
+      if (time >= shot.duration || angle >= shot.end) finish();
+    }
+
+    // Earth, the mountain and the cannon, all to scale
+    traceCircle(ctx, cx, cy, EARTH.radius * scale);
+    ctx.fillStyle = simColor("earth");
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(...at(EARTH.radius * 0.998, -0.09));
+    ctx.lineTo(...at(START, 0));
+    ctx.lineTo(...at(EARTH.radius * 0.998, 0.09));
+    ctx.fillStyle = simColor("coast");
+    ctx.fill();
+
+    // Paths, the latest one on top
+    function trace(one, until, strong) {
+      ctx.beginPath();
+      for (let i = 0; i <= 240; i++) ctx.lineTo(...at(coastRadius(one.path, until * i / 240), until * i / 240));
+      ctx.strokeStyle = simColor(strong ? "orbit" : "muted");
+      ctx.lineWidth = strong ? 2 : 1.25;
+      ctx.stroke();
+    }
+    const showsSpeeds = EARTH.radius * scale > 90;
+    for (const one of earlier) {
+      trace(one, one.end, false);
+      if (showsSpeeds && one.landing !== null) {
+        const [x, y] = at(EARTH.radius - 20 / scale, one.landing);
+        drawLabel(ctx, `${one.speed}${one.speed === 7 ? " km/s" : ""}`, x, y + 5, { align: "center" });
+      }
+    }
+    if (showsSpeeds) drawLabel(ctx, "420 km mountain", cx - 14, cy - START * scale - 6, { align: "right" });
+    drawLabel(ctx, "Earth", cx, cy + 5, { align: "center" });
+
+    if (shot) {
+      trace(shot, angle, true);
+      const { path } = shot;
+      const radius = coastRadius(path, angle);
+      const [x, y] = at(radius, angle);
+      if (time < shot.duration) {
+        const up = EARTH.mu / path.turning * path.stretch * Math.sin(angle);  // km/s away from Earth
+        const along = path.turning / radius;                                  // km/s sideways
+        const px = 6;                                                         // px per km/s
+        const pull = Math.max(16, 36 * (EARTH.radius / radius) ** 2);
+        const [s, c] = [Math.sin(angle), Math.cos(angle)];
+        drawArrow(ctx, x, y, -s * pull, c * pull, simColor("force"));
+        drawArrow(ctx, x, y, (up * s + along * c) * px, (along * s - up * c) * px, simColor("satellite"));
+      }
+      traceCircle(ctx, x, y, 6);
+      ctx.fillStyle = simColor("satellite");
+      ctx.fill();
+      drawLabel(ctx, `time ${formatDuration(time)}`, 4, height - 8);
+      drawLabel(ctx, `altitude ${formatKm(Math.max(0, radius - EARTH.radius))}`, width - 4, height - 8, { align: "right" });
+      if (time < shot.duration) {
+        drawLabel(ctx, "speed →", width - 4, 18, { align: "right", color: simColor("satellite") });
+        drawLabel(ctx, "gravity →", width - 4, 36, { align: "right", color: simColor("force") });
+      }
+    }
+  }
+
+  function describe({ speed, path, landing, duration }) {
+    const at = `At ${speed} km/s`;
+    const far = path.opposite - EARTH.radius;
+    const back = formatDuration(path.period);
+    if (landing !== null) {
+      return `${at} the ball hits the ground ${formatKm(landing * EARTH.radius)} away, after ${formatDuration(duration)}. ` +
+        "The ground curves away under it, but the ball falls faster.";
+    }
+    if (path.opposite === Infinity) {
+      return `${at} the ball never comes back. Earth keeps slowing it down, but its pull fades with distance too quickly to stop it.`;
+    }
+    if (Math.abs(far - MOUNTAIN) < 15) {
+      return `${at} the ground curves away exactly as fast as the ball falls. After ${back} the ball is back at the cannon, still about 420 km up. It is in orbit.`;
+    }
+    if (far < MOUNTAIN) {
+      return `${at} the ball falls to ${formatKm(far)} on the far side, misses the ground and climbs back to the cannon.` +
+        (far < AIR ? " With real air down there, it would never make it." : "");
+    }
+    return `${at} the ball is too fast for a circle. It climbs to ${formatKm(far)} on the far side, falls back, and returns to the cannon after ${back}. That is an orbit too, only a stretched one.`;
+  }
+
+  function finish() {
+    time = shot.duration;
+    angle = shot.end;
+    explain.textContent = describe(shot);
+    Motion.pause();
+  }
+
+  function fire() {
+    if (shot && !earlier.some((one) => one.speed === shot.speed)) earlier.push(shot);
+    if (earlier.length > 4) earlier.shift();
+    shot = makeShot(Number(slider.value));
+    time = angle = 0;
+    explain.textContent = `Fired at ${shot.speed} km/s.`;
+    if (Motion.reduced) { view = null; finish(); } else Motion.play();
+  }
+
+  function showSpeed() {
+    document.getElementById("speed-value").textContent = `${Number(slider.value).toFixed(2)} km/s`;
+  }
+  slider.addEventListener("input", showSpeed);
+  document.getElementById("fire").addEventListener("click", fire);
+  for (const button of document.querySelectorAll("[data-speed]")) {
+    button.addEventListener("click", () => {
+      slider.value = button.dataset.speed;
+      showSpeed();
+      fire();
+    });
+  }
+  showSpeed();
+  Motion.loop(draw);
+</script>
+</body>
+</html>

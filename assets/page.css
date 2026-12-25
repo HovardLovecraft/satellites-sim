@@ -1,0 +1,68 @@
+/* Layout of the course pages. Simulators have their own sim.css. */
+
+:root { --gutter: 1.25rem; }
+
+body { background: var(--page); color: var(--ink); font-size: 1.0625rem; }
+
+.skip { position: absolute; left: -100vw; }
+.skip:focus { left: var(--gutter); top: 0.5rem; padding: 0.5rem 1rem; background: var(--page); }
+
+.site-header {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: 0 1.5rem;
+  max-width: 64rem; margin: 0 auto; padding: 0.75rem var(--gutter);
+  font-size: 0.9375rem;
+}
+.site-header > a { color: var(--ink); font-weight: 600; text-decoration: none; padding: 0.5rem 0; }
+.site-header summary { cursor: pointer; padding: 0.5rem 0; }
+.site-header details[open] { flex-basis: 100%; }
+.site-header ol { margin: 0 0 0.5rem; padding-left: 1.5rem; }
+.site-header li { padding: 0.25rem 0; }
+
+/* Text stays in a narrow column; simulators may use the full 64rem. */
+main { max-width: 64rem; margin: 0 auto; padding: 1rem var(--gutter) 4rem; }
+main > * { max-width: 42rem; margin-inline: auto; }
+main > .sim { max-width: none; }
+
+h1, h2, h3 { line-height: 1.25; text-wrap: balance; }
+h1 { font-size: clamp(1.75rem, 5vw, 2.5rem); margin-block: 0.5rem 1rem; }
+h2 { font-size: 1.5rem; margin-block: 3rem 0.75rem; }
+h3 { font-size: 1.1875rem; margin-block: 2rem 0.5rem; }
+.kicker { margin-block: 1rem 0; color: var(--muted); }
+.lede { font-size: 1.25rem; line-height: 1.5; color: var(--muted); }
+.planned { color: var(--muted); }
+
+.lessons { padding-left: 1.75rem; }
+.lessons li { margin-block: 1rem; }
+
+code { font-size: 0.9em; overflow-wrap: anywhere; }
+pre { overflow-x: auto; padding: 1rem; background: var(--panel); border-radius: 0.5rem; }
+pre code { overflow-wrap: normal; }
+table { display: block; overflow-x: auto; border-collapse: collapse; }
+th, td { padding: 0.4rem 0.9rem 0.4rem 0; border-bottom: 1px solid var(--line); text-align: left; }
+dt { font-weight: 600; margin-top: 0.75rem; }
+dd { margin-left: 0; }
+main details { margin-block: 1rem; padding: 0.75rem 1rem; background: var(--panel); border-radius: 0.5rem; }
+main summary { cursor: pointer; }
+
+figure { margin-block: 2rem; }
+figcaption { margin-top: 0.5rem; font-size: 0.9375rem; color: var(--muted); }
+/* Figures are 360 units wide, so their 14-unit text is at least 13 px on a phone. */
+.figure svg {
+  display: block; width: 100%; max-width: 36rem; height: auto;
+  background: var(--sim-space); border-radius: 0.5rem; font-size: 14px;
+}
+.sim iframe {
+  display: block; width: 100%; height: 32rem;   /* page.js then fits it to the simulator */
+  border: 0; background: var(--sim-space); border-radius: 0.5rem;
+}
+
+.next { margin-top: 3rem; border-top: 1px solid var(--line); }
+.next h2 { margin-top: 1.5rem; }
+
+@media (max-width: 40rem) {
+  /* Simulators need 360 px, so on a phone they run from edge to edge. */
+  main > .sim { margin-inline: calc(-1 * var(--gutter)); }
+  .sim iframe { border-radius: 0; }
+  .sim figcaption { padding-inline: var(--gutter); }
+}
