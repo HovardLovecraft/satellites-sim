@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>A satellite in orbit around Earth</title>
+  <rect width="32" height="32" rx="6" fill="#191919"/>
+  <circle cx="16" cy="16" r="6.5" fill="#4a9df0"/>
+  <circle cx="16" cy="16" r="11.5" fill="none" stroke="#efefef" stroke-width="1.5"/>
+  <circle cx="24.1" cy="7.9" r="3.5" fill="#e76624"/>
+</svg>

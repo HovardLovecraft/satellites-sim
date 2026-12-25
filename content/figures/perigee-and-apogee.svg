@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 290">
+  <title>A stretched orbit, drawn to scale. Earth is near its left end. The lowest point, perigee, is 420 km up, and the satellite is fastest there: 10.0 km/s. The highest point, apogee, is 35,786 km up, and the satellite is slowest there: 1.6 km/s.</title>
+  <defs>
+    <marker id="perigee-and-apogee-satellite" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--sim-satellite)"/></marker>
+  </defs>
+  <circle cx="67.3" cy="150" r="40.6" fill="var(--sim-earth)"/>
+  <ellipse cx="180.0" cy="150" rx="156.0" ry="107.9" fill="none" stroke="var(--sim-orbit)" stroke-width="2"/>
+  <path d="M24 150 v72" stroke="var(--sim-satellite)" stroke-width="2.5" marker-end="url(#perigee-and-apogee-satellite)"/>
+  <path d="M336.0 150 v-14" stroke="var(--sim-satellite)" stroke-width="2.5" marker-end="url(#perigee-and-apogee-satellite)"/>
+  <circle cx="24" cy="150" r="6" fill="var(--sim-satellite)"/>
+  <circle cx="336.0" cy="150" r="6" fill="var(--sim-satellite)"/>
+  <g fill="var(--sim-ink)">
+    <text x="67.3" y="155" text-anchor="middle">Earth</text>
+    <text x="8" y="22">perigee, 420 km</text>
+    <text x="352" y="22" text-anchor="end">apogee, 35,786 km</text>
+    <text x="8" y="278" fill="var(--sim-satellite)">fastest: 10.0 km/s</text>
+    <text x="352" y="278" text-anchor="end" fill="var(--sim-satellite)">slowest: 1.6 km/s</text>
+    <path d="M24 30 V140 M336.0 30 V124" stroke="var(--sim-grid)" stroke-width="1.5"/>
+  </g>
+</svg>

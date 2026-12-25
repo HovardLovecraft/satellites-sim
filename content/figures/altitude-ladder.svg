@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -18 360 414">
+  <title>A ladder of altitudes from the ground to 1,000 km. Airliners fly at 11 km, the edge of space is at 100 km, the ISS at 420 km, Starlink between 480 and 550 km. The air thins out with altitude. Without an engine a satellite cannot finish one lap at 100 km, sinks about 100 m a day at the ISS, and stays up for months to a few years at Starlink, often for centuries at 800 km, and for 1,000 years or more at 1,000 km.</title>
+  <defs>
+    <linearGradient id="altitude-ladder-air" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="var(--sim-observer)" stop-opacity="0.55"/>
+      <stop offset="0.1" stop-color="var(--sim-observer)" stop-opacity="0.25"/>
+      <stop offset="0.45" stop-color="var(--sim-observer)" stop-opacity="0.06"/>
+      <stop offset="0.7" stop-color="var(--sim-observer)" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="-18" width="360" height="390" fill="url(#altitude-ladder-air)"/>
+  <rect x="0" y="372" width="360" height="24" fill="var(--sim-earth)"/>
+  <g fill="var(--sim-ink)">
+    <text x="12" y="2" fill="var(--sim-muted)">altitude</text>
+    <text x="348" y="2" text-anchor="end" fill="var(--sim-muted)">without an engine</text>
+    <path d="M0 42.0H360" stroke="var(--sim-grid)" stroke-width="1.5" stroke-dasharray="4 5"/>
+    <text x="12" y="36.0">1,000 km</text>
+    <text x="348" y="36.0" text-anchor="end">1,000 years or more</text>
+    <path d="M0 108.0H360" stroke="var(--sim-grid)" stroke-width="1.5" stroke-dasharray="4 5"/>
+    <text x="12" y="102.0">800 km</text>
+    <text x="348" y="102.0" text-anchor="end">often centuries</text>
+    <rect x="0" y="190" width="360" height="23" fill="var(--sim-satellite)" opacity="0.25"/>
+    <text x="12" y="207.0">Starlink, 480–550 km</text>
+    <text x="348" y="207.0" text-anchor="end">months to a few years</text>
+    <path d="M0 233.4H360" stroke="var(--sim-satellite)" stroke-width="1.5"/>
+    <text x="12" y="227.4">ISS, 420 km</text>
+    <text x="348" y="227.4" text-anchor="end">sinks ~100 m a day</text>
+    <path d="M0 339.0H360" stroke="var(--sim-grid)" stroke-width="1.5" stroke-dasharray="4 5"/>
+    <text x="12" y="333.0">“edge of space”, 100 km</text>
+    <text x="348" y="333.0" text-anchor="end">less than one lap</text>
+    <path d="M0 368.4H360" stroke="var(--sim-grid)" stroke-width="1.5"/>
+    <text x="12" y="362.4">airliner, 11 km</text>
+    <text x="180" y="389" text-anchor="middle">ground</text>
+  </g>
+</svg>

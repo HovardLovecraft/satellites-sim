@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 240">
+  <title>A ball flies sideways from the top of a hill. Without gravity it would go straight. In one second gravity pulls it 5 m down, and over the same 8 km the round ground also drops by 5 m, so the ball is as high above the ground as before.</title>
+  <defs>
+    <marker id="ground-curves-away-force" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--sim-force)"/></marker>
+    <marker id="ground-curves-away-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--sim-muted)"/></marker>
+  </defs>
+  <path d="M0 114 Q30 111 50 112 Q150 116 250 166 L360 236 V240 H0z" fill="var(--sim-earth)"/>
+  <path d="M50 66 H250" stroke="var(--sim-muted)" stroke-width="1.5" stroke-dasharray="5 5" fill="none"/>
+  <path d="M50 66 Q150 70 250 120" stroke="var(--sim-orbit)" stroke-width="2" fill="none"/>
+  <path d="M250 69 V110" stroke="var(--sim-force)" stroke-width="2.5" marker-end="url(#ground-curves-away-force)"/>
+  <path d="M50 76 V108" stroke="var(--sim-muted)" stroke-width="1.5" marker-start="url(#ground-curves-away-muted)" marker-end="url(#ground-curves-away-muted)"/>
+  <path d="M250 130 V162" stroke="var(--sim-muted)" stroke-width="1.5" marker-start="url(#ground-curves-away-muted)" marker-end="url(#ground-curves-away-muted)"/>
+  <circle cx="50" cy="66" r="6" fill="var(--sim-satellite)"/>
+  <circle cx="250" cy="120" r="6" fill="var(--sim-satellite)"/>
+  <g fill="var(--sim-ink)">
+    <text x="150" y="28" text-anchor="middle">without gravity: straight on,</text>
+    <text x="150" y="46" text-anchor="middle">8 km in one second</text>
+    <text x="262" y="82" fill="var(--sim-force)">gravity:</text>
+    <text x="262" y="100" fill="var(--sim-force)">5 m down</text>
+    <text x="60" y="98">height</text>
+    <text x="262" y="150">same height</text>
+    <text x="24" y="204">the ground is also</text>
+    <text x="24" y="222">5 m lower on the right</text>
+  </g>
+</svg>

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 270">
+  <title>Two people 420 km above the ground. One stands on the top of a tower: gravity pulls, the floor pushes back, and a scale shows 88% of the usual weight. The other floats inside a space station: gravity pulls just as hard, but nothing pushes back, and a scale shows zero.</title>
+  <defs>
+    <marker id="tower-and-station-force" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--sim-force)"/></marker>
+    <marker id="tower-and-station-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--sim-ink)"/></marker>
+    <marker id="tower-and-station-satellite" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--sim-satellite)"/></marker>
+  </defs>
+  <path d="M0 238 Q180 222 360 238 V270 H0z" fill="var(--sim-earth)"/>
+  <path d="M16 110 H344" stroke="var(--sim-grid)" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <path d="M74 232 L82 110 H98 L106 232z" fill="var(--sim-panel)" stroke="var(--sim-coast)" stroke-width="1.5"/>
+  <path d="M62 110 H118" stroke="var(--sim-coast)" stroke-width="4"/>
+  <g stroke="var(--sim-ink)" stroke-width="2.5" stroke-linecap="round" fill="none"><circle cx="90" cy="80" r="5"/><path d="M90 85v12M90 97l-5 10M90 97l5 10M83 94l7-5 7 5"/></g>
+  <rect x="222" y="62" width="76" height="62" rx="10" fill="var(--sim-panel)" stroke="var(--sim-satellite)" stroke-width="2"/>
+  <g stroke="var(--sim-ink)" stroke-width="2.5" stroke-linecap="round" fill="none"><circle cx="260" cy="81" r="5"/><path d="M260 86v12M260 98l-9 5M260 98l8 7M250 84l10 5 10-5"/></g>
+  <path d="M132 78 V116" stroke="var(--sim-force)" stroke-width="2.5" marker-end="url(#tower-and-station-force)"/>
+  <path d="M48 116 V82" stroke="var(--sim-ink)" stroke-width="2.5" marker-end="url(#tower-and-station-ink)"/>
+  <path d="M260 130 V166" stroke="var(--sim-force)" stroke-width="2.5" marker-end="url(#tower-and-station-force)"/>
+  <path d="M302 93 H344" stroke="var(--sim-satellite)" stroke-width="2.5" marker-end="url(#tower-and-station-satellite)"/>
+  <g fill="var(--sim-ink)" text-anchor="middle">
+    <text x="90" y="24">on a tower</text>
+    <text x="90" y="44" fill="var(--sim-muted)">scale shows 88%</text>
+    <text x="260" y="24">in a space station</text>
+    <text x="260" y="44" fill="var(--sim-muted)">scale shows 0</text>
+    <text x="140" y="134" fill="var(--sim-force)" text-anchor="start">gravity</text>
+    <text x="34" y="134">floor</text>
+    <text x="270" y="162" fill="var(--sim-force)" text-anchor="start">gravity</text>
+    <text x="180" y="196">both 420 km up</text>
+    <text x="180" y="258">Earth</text>
+  </g>
+</svg>

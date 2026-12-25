@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reshape an orbit with two burns</title>
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/theme.css">
+<link rel="stylesheet" href="../assets/sim.css">
+<script src="../assets/motion.js"></script>
+</head>
+<body data-autoplay>
+<h1>Reshape an orbit with two burns</h1>
+<canvas id="view" style="height: 23rem" role="img" aria-label="Earth and the orbit of a satellite, to scale. The orbit changes shape with the two burns; its perigee and apogee are labelled."></canvas>
+<div class="sim-controls">
+  <label>Burn 1, on the left <output id="burn1-value"></output>
+    <input id="burn1" type="range" min="-0.15" max="2.4" step="0.01" value="1"></label>
+  <label>Burn 2, on the right <output id="burn2-value"></output>
+    <input id="burn2" type="range" min="0" max="1.5" step="0.01" value="0"></label>
+</div>
+<dl class="sim-readouts">
+  <div><dt>Perigee (lowest)</dt><dd id="perigee"></dd></div>
+  <div><dt>Apogee (highest)</dt><dd id="apogee"></dd></div>
+  <div><dt>One lap (period)</dt><dd id="period"></dd></div>
+  <div><dt>Speed now</dt><dd id="speed"></dd></div>
+</dl>
+<p id="explain"></p>
+<p class="sim-note">The satellite starts on a circle 420 km up (dashed). The small dots on its orbit are equally spaced in time.</p>
+<script src="../assets/js/sim.js"></script>
+<script src="../assets/js/orbit.js"></script>
+<script>
+  const START = circularOrbit(420);
+  const AIR = 100;                            // km: a satellite that comes this low does not come back
+  const canvas = document.getElementById("view");
+  const burn1 = document.getElementById("burn1");
+  const burn2 = document.getElementById("burn2");
+  const signed = (v) => `${v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(2)} km/s`;
+  const altitudeOf = (radius) => radius - EARTH.radius;
+  // The satellite flies counterclockwise. `first` is its path after burn 1, measured from the left
+  // end; `path` is the final one, measured from the right end, where burn 2 happens.
+  let first, path, left, right, falls, end, dots, angle = 0;
+
+  function update() {
+    const push1 = Number(burn1.value);
+    first = coast(START.radius, START.speed + push1);
+    right = first.opposite;
+    falls = altitudeOf(right) < AIR;
+    burn2.disabled = falls;
+    const push2 = falls ? 0 : Number(burn2.value);
+    path = falls ? first : coast(right, first.turning / right + push2);
+    left = falls ? START.radius : path.opposite;
+    end = falls ? Math.acos((first.size / (EARTH.radius + AIR) - 1) / first.stretch) : 2 * Math.PI;
+    dots = [0];
+    while (dots.length < 24) dots.push(coastAngle(path, dots.at(-1), path.period / 24));
+    angle = falls ? 0 : angle % end;
+
+    const low = formatKm(Math.max(0, altitudeOf(Math.min(left, right))));
+    const high = formatKm(altitudeOf(Math.max(left, right)));
+    document.getElementById("burn1-value").textContent = signed(push1);
+    document.getElementById("burn2-value").textContent = signed(push2);
+    document.getElementById("perigee").textContent = low;
+    document.getElementById("apogee").textContent = high;
+    document.getElementById("period").textContent = falls ? "will not finish it" : formatDuration(path.period);
+    document.getElementById("explain").textContent = describe(push1, push2);
+    Motion.redraw();
+  }
+
+  function describe(push1, push2) {
+    const l = formatKm(altitudeOf(left)), r = formatKm(altitudeOf(right));
+    if (falls) {
+      return `Burn 1 slowed the satellite down, so the right side dropped from 420 to ${formatKm(Math.max(0, altitudeOf(right)))}, into the air. ` +
+        "It will not finish this lap. This is how spacecraft come home.";
+    }
+    if (!push1 && !push2) return "No burns yet: the orbit is a circle, 420 km up everywhere.";
+    if (!push2) {
+      return `Burn 1 happened on the left, but it is the right side that moved: from 420 to ${r}. The left side is still at 420 km.`;
+    }
+    if (Math.abs(left - right) < 0.02 * right) {
+      return `Burn 2 happened on the right and raised the left side from 420 to ${l}. The right side is at ${r}, so the orbit is almost a circle again, only higher.`;
+    }
+    return `Burn 2 happened on the right, but it is the left side that moved: from 420 to ${l}. The right side stayed at ${r}.`;
+  }
+
+  function draw(dt) {
+    if (dt) {
+      angle = coastAngle(path, angle, dt * path.period / 8);
+      if (angle >= end) angle = falls ? 0 : angle - end;
+    }
+    const { ctx, width, height } = fitCanvas(canvas);
+    const farLeft = Math.max(left, START.radius), farRight = Math.max(right, START.radius);
+    const halfHeight = Math.max(START.radius, Math.sqrt(left * right));
+    const scale = Math.min((width - 40) / (farLeft + farRight), (height - 76) / (2 * halfHeight));
+    const cx = (width - (farLeft + farRight) * scale) / 2 + farLeft * scale;
+    const cy = height / 2;
+    // Paths are measured from the end where they start: the left one (+1) or the right one (-1).
+    const at = (one, a, side) => {
+      const r = coastRadius(one, a) * scale;
+      return [cx - side * r * Math.cos(a), cy + side * r * Math.sin(a)];
+    };
+    const side = falls ? 1 : -1;
+    function trace(one, until, from, color, dash) {
+      ctx.beginPath();
+      for (let i = 0; i <= 240; i++) ctx.lineTo(...at(one, until * i / 240, from));
+      ctx.setLineDash(dash);
+      ctx.strokeStyle = simColor(color);
+      ctx.lineWidth = dash.length ? 1.25 : 2;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    traceCircle(ctx, cx, cy, EARTH.radius * scale);
+    ctx.fillStyle = simColor("earth");
+    ctx.fill();
+    if (EARTH.radius * scale > 26) drawLabel(ctx, "Earth", cx, cy + 5, { align: "center" });
+
+    traceCircle(ctx, cx, cy, START.radius * scale);
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = simColor("muted");
+    ctx.lineWidth = 1.25;
+    ctx.stroke();
+    ctx.setLineDash([]);
+    if (Number(burn2.value) && !falls) trace(first, 2 * Math.PI, 1, "muted", [4, 4]);
+    trace(path, end, side, "orbit", []);
+    ctx.fillStyle = simColor("orbit");
+    for (const a of dots) {
+      if (a > end) break;
+      traceCircle(ctx, ...at(path, a, side), 2.5);
+      ctx.fill();
+    }
+
+    // Both ends: which is which on top, the burns below, joined to the orbit by thin lines
+    const ends = [[cx - left * scale, left, right, Number(burn1.value), 1],
+                  [cx + right * scale, right, left, falls ? 0 : Number(burn2.value), 2]];
+    for (const [x, radius, other, push, number] of ends) {
+      const name = Math.abs(radius - other) < 10 ? "" : radius < other ? "perigee " : "apogee ";
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = simColor("grid");
+      ctx.beginPath();
+      ctx.moveTo(x, 24);
+      ctx.lineTo(x, push ? height - 24 : cy);
+      ctx.stroke();
+      drawLabel(ctx, name + formatKm(Math.max(0, altitudeOf(radius))), x, 18, { align: "center" });
+      if (push) {
+        const length = Math.sign(push) * (14 + 14 * Math.abs(push)) * (number === 1 ? 1 : -1);
+        drawArrow(ctx, x, cy, 0, length, simColor("force"));
+        drawLabel(ctx, `burn ${number}: ${signed(push)}`, x, height - 10, { align: "center", color: simColor("force") });
+      }
+    }
+
+    const [x, y] = at(path, angle, side);
+    traceCircle(ctx, x, y, 6);
+    ctx.fillStyle = simColor("satellite");
+    ctx.fill();
+    const radius = coastRadius(path, angle);
+    const up = EARTH.mu / path.turning * path.stretch * Math.sin(angle);
+    document.getElementById("speed").textContent = `${Math.hypot(up, path.turning / radius).toFixed(2)} km/s`;
+  }
+
+  burn1.addEventListener("input", update);
+  burn2.addEventListener("input", update);
+  update();
+  Motion.loop(draw);
+</script>
+</body>
+</html>

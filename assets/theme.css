@@ -1,0 +1,52 @@
+/* Colours and basic type, shared by the course pages and the simulators. */
+
+:root {
+  color-scheme: light dark;
+
+  /* Course pages: follow the light or dark setting of the system. */
+  --page: #fbfaf8;
+  --panel: #f0eeea;
+  --ink: #1d2126;
+  --muted: #5b6470;
+  --line: #d9d5ce;
+  --accent: #1a62b0;
+
+  /* Simulators and figures: always on the dark of space, so each thing has one colour
+     everywhere. Read them in JavaScript with simColor("orbit"). */
+  --sim-space: #191919;
+  --sim-panel: #2b3138;
+  --sim-grid: #465059;
+  --sim-ink: #efefef;
+  --sim-muted: #a6a6a6;
+  --sim-earth: #24405c;
+  --sim-coast: #a3a9b0;
+  --sim-orbit: #efefef;
+  --sim-satellite: #e76624;
+  --sim-observer: #4a9df0;
+  --sim-footprint: #00a888;
+  --sim-signal: #f2c14e;
+  --sim-noise: #a08bc9;
+  --sim-force: #ee93b5;      /* any push or pull: gravity, an engine, air drag */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #16181b;
+    --panel: #22262b;
+    --ink: #e9e9e7;
+    --muted: #a3a9b0;
+    --line: #3a4047;
+    --accent: #7ab8f5;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font: 1rem/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+a { color: var(--accent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
