@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where to point the dish</title>
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/theme.css">
+<link rel="stylesheet" href="../assets/sim.css">
+<script src="../assets/motion.js"></script>
+</head>
+<body>
+<h1>Where to point the dish</h1>
+<div class="sim-split">
+  <canvas id="cut" style="height: 18rem" role="img" aria-label="Earth cut through you and the satellite, to scale. A dashed line is your horizon, and the line to the satellite rises above it by the elevation."></canvas>
+  <canvas id="sky" style="height: 18rem" role="img" aria-label="Your sky above the horizon, in the direction of the equator. All geostationary satellites stand on one arc."></canvas>
+</div>
+<div class="sim-controls">
+  <label>You are in <select id="city"></select></label>
+  <label>Your latitude <output id="latitude-value"></output>
+    <input id="latitude" type="range" min="-90" max="90" step="0.05"></label>
+  <label>The satellite is above <output id="satellite-value"></output>
+    <input id="satellite" type="range" min="-180" max="180" step="0.1"></label>
+</div>
+<div class="sim-presets" role="group" aria-label="Satellites">
+  <button type="button" data-satellite="4.8">Astra 4A, 4.8° E</button>
+  <button type="button" data-satellite="13">Hotbird, 13° E</button>
+  <button type="button" data-satellite="same">At your longitude</button>
+</div>
+<dl class="sim-readouts">
+  <div><dt>Elevation</dt><dd id="elevation"></dd></div>
+  <div><dt>Azimuth</dt><dd id="azimuth"></dd></div>
+  <div><dt>Distance</dt><dd id="distance"></dd></div>
+  <div><dt>One way, up and down</dt><dd id="delay"></dd></div>
+</dl>
+<p id="explain"></p>
+<p class="sim-note">Earth and the satellite are to scale. In the picture of the sky each mark on the arc is the place for a satellite above that longitude.</p>
+<script src="../assets/js/sim.js"></script>
+<script src="../assets/js/orbit.js"></script>
+<script src="../assets/js/coast.js"></script>
+<script src="../assets/js/map.js"></script>
+<script>
+  const byId = (id) => document.getElementById(id);
+  const latitudeSlider = byId("latitude"), satelliteSlider = byId("satellite");
+  let observer = CITIES[0], satellite = radians(4.8), view;
+
+  const above = (lon) => ({ lat: 0, lon });
+  const see = (lon) => look(observer, above(lon), GEO_ALTITUDE);
+  function formatLongitude(lon) {
+    const value = Math.round(degrees(lon) * 10) / 10;
+    return `${Math.abs(value)}°${value < 0 ? " W" : value > 0 ? " E" : ""}`;
+  }
+  function formatLatitude(lat) {
+    const value = Math.round(degrees(lat) * 100) / 100;
+    return `${Math.abs(value)}°${value < 0 ? " S" : value > 0 ? " N" : ""}`;
+  }
+
+  function update() {
+    view = see(satellite);
+    const up = view.elevation >= 0;
+    showValue(latitudeSlider, formatLatitude(observer.lat));
+    showValue(satelliteSlider, formatLongitude(satellite));
+    latitudeSlider.value = degrees(observer.lat);
+    satelliteSlider.value = degrees(satellite);
+    byId("elevation").textContent = up ? formatDegrees(view.elevation) : "below the horizon";
+    byId("azimuth").textContent = up ? `${formatDegrees(view.azimuth, 0)}, ${compassName(view.azimuth)}` : "–";
+    byId("distance").textContent = up ? formatKm(view.distance) : "–";
+    byId("delay").textContent = up ? `${Math.round(1000 * relayDelay(GEO_ALTITUDE, view.elevation))} ms` : "–";
+    byId("explain").textContent = describe(up);
+    Motion.redraw();
+  }
+
+  function describe(up) {
+    const best = see(observer.lon).elevation;
+    const where = observer.name ? `In ${observer.name}` : `At ${formatLatitude(observer.lat)}`;
+    if (best < 0) return `${where} no geostationary satellite is ever above the horizon: you are too close to the pole. The limit is ${formatDegrees(footprintAngle(GEO_ALTITUDE))}.`;
+    if (!up) return `This satellite stands behind the curve of Earth. ${where} you see only those above longitudes closer to yours: press "At your longitude".`;
+    const highest = best > radians(89) ? "straight overhead" : `${formatDegrees(best, 0)} up`;
+    const aim = view.elevation > radians(89) ? "straight up"
+      : `${compassName(view.azimuth)}, ${formatDegrees(view.elevation, 0)} above the horizon`;
+    return `${where} point the dish ${aim}, and never move it again. ` +
+      `The highest place for a geostationary satellite in this sky is ${highest}, above your own longitude.`;
+  }
+
+  // Earth, cut by the plane that goes through its centre, you and the satellite. The satellite is
+  // on the right.
+  function drawCut() {
+    const { ctx, width, height } = fitCanvas(byId("cut"));
+    const far = EARTH.radius + GEO_ALTITUDE;
+    const apart = Math.acos(Math.max(-1, Math.min(1, Math.cos(observer.lat) * Math.cos(satellite - observer.lon))));
+    const scale = Math.min((width - 24) / (far + EARTH.radius), (height - 24) / (2.4 * EARTH.radius));
+    const cx = 10 + EARTH.radius * scale, cy = height * 0.55;
+    const r = EARTH.radius * scale;
+    const you = [cx + r * Math.cos(apart), cy - r * Math.sin(apart)];
+    const target = [cx + far * scale, cy];
+    traceCircle(ctx, cx, cy, r);
+    ctx.fillStyle = simColor("earth");
+    ctx.fill();
+    ctx.beginPath();                          // your horizon: it touches Earth where you stand
+    const reach = 2.6 * r;
+    ctx.moveTo(you[0] - 0.6 * r * Math.sin(apart), you[1] - 0.6 * r * Math.cos(apart));
+    ctx.lineTo(you[0] + reach * Math.sin(apart), you[1] + reach * Math.cos(apart));
+    applyStroke(ctx, { color: "muted", width: 1.5, dash: [4, 4] });
+    ctx.beginPath();
+    ctx.moveTo(...you);
+    ctx.lineTo(...target);
+    const up = view.elevation >= 0;
+    applyStroke(ctx, { color: up ? "signal" : "muted", width: 2, dash: up ? [] : [2, 5] });
+    if (up && view.elevation < radians(89)) {
+      const line = Math.atan2(target[1] - you[1], target[0] - you[0]);
+      ctx.beginPath();
+      ctx.arc(...you, 0.9 * r, line, line + view.elevation);
+      applyStroke(ctx, { color: "observer", width: 2.5 });
+      const middle = line + view.elevation / 2;
+      drawLabel(ctx, formatDegrees(view.elevation, 0), you[0] + 1.1 * r * Math.cos(middle), you[1] + 1.1 * r * Math.sin(middle) + 5, { color: simColor("observer") });
+    }
+    drawDot(ctx, ...you, "observer", 5);
+    drawDot(ctx, ...target, "satellite", 6);
+    drawLabel(ctx, "you", you[0] - 4, you[1] - 11, { align: "center" });
+    drawLabel(ctx, "satellite", target[0], target[1] - 14, { align: "right" });
+    drawLabel(ctx, `${formatKm(GEO_ALTITUDE)} up`, target[0], target[1] + 24, { align: "right", color: simColor("muted") });
+    if (r > 30) drawLabel(ctx, "Earth", cx, cy + 5, { align: "center" });
+  }
+
+  function drawSky() {
+    const { ctx, width, height } = fitCanvas(byId("sky"));
+    const middle = observer.lat < 0 ? 0 : Math.PI;          // towards the equator
+    const ground = height - 46, top = 26, half = radians(115);
+    const at = ({ azimuth, elevation }) => [
+      width / 2 + wrapAngle(azimuth - middle) / half * (width / 2 - 8),
+      ground - (ground - top) * elevation / (Math.PI / 2)];
+    ctx.fillStyle = simColor("earth");
+    ctx.fillRect(0, ground, width, height - ground);
+    for (const up of [30, 60, 90]) {
+      const [, y] = at({ azimuth: middle, elevation: radians(up) });
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+      applyStroke(ctx, { color: "grid", width: 1 });
+      drawLabel(ctx, up === 90 ? "90°, straight up" : `${up}°`, 4, y - 5, { color: simColor("muted") });
+    }
+    for (let azimuth = 0; azimuth < 360; azimuth += 45) {
+      const [x] = at({ azimuth: radians(azimuth), elevation: 0 });
+      const edge = ctx.measureText(compassName(radians(azimuth))).width / 2;
+      if (x < edge || x > width - edge || (width < 420 && azimuth % 90)) continue;
+      drawLabel(ctx, compassName(radians(azimuth)), x, height - 8, { align: "center", color: simColor("muted") });
+    }
+
+    // The arc of all geostationary satellites, with a mark every 15° of longitude
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, width, ground);
+    ctx.clip();
+    ctx.beginPath();
+    let last = null;
+    for (let offset = -85; offset <= 85; offset += 0.5) {
+      const [x, y] = at(see(observer.lon + radians(offset)));
+      if (last !== null && Math.abs(x - last) < width / 3) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+      last = x;
+    }
+    applyStroke(ctx, { color: "orbit", width: 2 });
+    ctx.restore();
+    let free = -Infinity;
+    for (let lon = -180; lon < 180; lon += 15) {
+      if (Math.abs(wrapAngle(radians(lon) - observer.lon)) > radians(85)) continue;
+      const place = see(radians(lon));
+      if (place.elevation < 0) continue;
+      const [x, y] = at(place);
+      drawDot(ctx, x, y, "orbit", 3);
+      const text = formatLongitude(radians(lon));
+      const room = ctx.measureText(text).width + 8;
+      if (Math.abs(x - free) < room || place.elevation < radians(4)) continue;
+      drawLabel(ctx, text, x, y - 9, { align: "center", color: simColor("muted") });
+      free = x;
+    }
+    const [x, y] = at(view);
+    if (view.elevation >= 0) {
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x, ground);
+      applyStroke(ctx, { color: "observer", width: 2.5 });
+      drawDot(ctx, x, y, "satellite", 7);
+      drawLabel(ctx, formatDegrees(view.elevation, 0), x + 8, (y + ground) / 2 + 5, { color: simColor("observer") });
+      drawDot(ctx, x, ground, "observer", 4);
+    } else {
+      drawLabel(ctx, "the satellite is below the horizon", width / 2, ground + 18, { align: "center" });
+    }
+  }
+
+  const other = new Option("another place");
+  citySelect(byId("city"), (city) => {
+    if (city) observer = city;
+    update();
+  });
+  byId("city").add(other);
+  latitudeSlider.addEventListener("input", () => {
+    observer = { lat: radians(Number(latitudeSlider.value)), lon: observer.lon };
+    other.selected = true;
+    update();
+  });
+  satelliteSlider.addEventListener("input", () => { satellite = radians(Number(satelliteSlider.value)); update(); });
+  for (const button of document.querySelectorAll("[data-satellite]")) {
+    button.addEventListener("click", () => {
+      const { satellite: where } = button.dataset;
+      satellite = where === "same" ? observer.lon : radians(Number(where));
+      update();
+    });
+  }
+  update();
+  Motion.loop(() => { drawCut(); drawSky(); });
+</script>
+</body>
+</html>

@@ -11,6 +11,7 @@ EARTH_RADIUS = 6378.137         # km, at the equator
 EARTH_ROTATION = 7.2921159e-5   # rad/s, relative to the stars
 SIDEREAL_DAY = 86164.1          # s, one full turn of Earth relative to the stars
 LIGHT_SPEED = 299792.458        # km/s
+GEO_ALTITUDE = 35786            # km, where one lap takes a sidereal day
 COMPASS = ("north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west")
 
 
@@ -149,6 +150,25 @@ def footprint_angle(altitude, min_elevation=0):
     return acos(EARTH_RADIUS / (EARTH_RADIUS + altitude) * cos(min_elevation)) - min_elevation
 
 
+def footprint_share(angle):
+    """The share of Earth's surface, from 0 to 1, inside a footprint with the radius `angle`."""
+    return (1 - cos(angle)) / 2
+
+
+def slant_range(altitude, elevation):
+    """The distance, in km, to a satellite that an observer sees `elevation` radians up."""
+    level = EARTH_RADIUS * cos(elevation)
+    return sqrt((EARTH_RADIUS + altitude) ** 2 - level ** 2) - EARTH_RADIUS * sin(elevation)
+
+
+def relay_delay(altitude, elevation=pi / 2):
+    """Seconds that a signal needs from the ground to a satellite and down to the ground again.
+
+    Both ends see the satellite at the same elevation; pi / 2 is straight up, the shortest way.
+    """
+    return 2 * slant_range(altitude, elevation) / LIGHT_SPEED
+
+
 def lowest_inclination(latitude, altitude, min_elevation=0):
     """The lowest inclination at which a satellite can ever be seen from `latitude`, in radians.
 
@@ -207,3 +227,65 @@ def passes(altitude, inclination, crossing, observer, seconds):
     if rise is not None:        # still up when the time runs out
         found.append(finished(rise, seconds, highest))
     return found
+
+
+class Constellation(NamedTuple):
+    """Satellites on equal circular orbits: `planes` orbit planes with `per_plane` satellites each.
+
+    The planes are spread evenly around the globe, and the satellites evenly along each plane.
+    """
+    altitude: float
+    inclination: float
+    planes: int
+    per_plane: int
+
+
+def constellation_points(constellation, crossing, seconds):
+    """The subsatellite points of all satellites, plane by plane.
+
+    The first satellite is the one of subsatellite_point() with the same `crossing`. Each plane flies
+    a little ahead of the plane before it: all these leads add up to one gap between satellites.
+    """
+    altitude, inclination, planes, per_plane = constellation
+    period = circular_orbit(altitude).period
+    points = []
+    for plane in range(planes):
+        for number in range(per_plane):
+            lap = (number + plane / planes) / per_plane     # how many laps ahead of the first one
+            node = crossing + 2 * pi * plane / planes + EARTH_ROTATION * lap * period
+            points.append(subsatellite_point(altitude, inclination, node, seconds + lap * period))
+    return points
+
+
+def satellites_in_view(constellation, crossing, observer, min_elevation, seconds):
+    """How many satellites an observer sees at least `min_elevation` radians above the horizon."""
+    points = constellation_points(constellation, crossing, seconds)
+    return sum(look(observer, p, constellation.altitude).elevation >= min_elevation for p in points)
+
+
+def longest_gap(constellation, crossing, observer, min_elevation, seconds):
+    """The longest time, in seconds, with no satellite in view between 0 and `seconds`.
+
+    It looks at the sky once a minute.
+    """
+    longest = gap = 0
+    for time in range(0, seconds, 60):
+        seen = satellites_in_view(constellation, crossing, observer, min_elevation, time)
+        gap = 0 if seen else gap + 60
+        longest = max(longest, gap)
+    return longest
+
+
+def covered_share(points, angle, samples=4000):
+    """The share of Earth, from 0 to 1, inside at least one footprint with the radius `angle`.
+
+    `points` are the subsatellite points. It tries places spread evenly over the globe.
+    """
+    covered = 0
+    for i in range(samples):
+        up = 1 - (2 * i + 1) / samples      # the sine of the latitude
+        level = sqrt(1 - up * up)
+        lon = i * pi * (3 - sqrt(5))        # the golden angle: no two places line up
+        covered += any(up * sin(p.lat) + level * cos(p.lat) * cos(p.lon - lon) >= cos(angle)
+                       for p in points)
+    return covered / samples

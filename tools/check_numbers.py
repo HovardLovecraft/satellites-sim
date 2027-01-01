@@ -46,6 +46,13 @@ COMPASS = [     # azimuth in degrees and its name
     (180, "south"), (230, "south-west"), (275, "west"), (337, "north-west"), (338, "north"),
     (359, "north"),
 ]
+FLEETS = [      # constellations, and the minimum elevation in degrees
+    (orbit.Constellation(550, math.radians(53), 1, 1), 0),
+    (orbit.Constellation(550, math.radians(53), 1, 22), 25),
+    (orbit.Constellation(1200, math.radians(70), 5, 8), 10),
+    (orbit.Constellation(20200, math.radians(55), 6, 4), 5),
+    (orbit.Constellation(35786, 0.0, 1, 3), 0),
+]
 SAME = 1e-9     # relative difference: allows rounding in the last digits, nothing more
 
 
@@ -84,6 +91,17 @@ def ground_values():
         ("On the edge of the 10° footprint: elevation",
          degrees_up(KYIV, KYIV._replace(lat=KYIV.lat - edge)), 10, 1e-6, "°"),
         ("ISS above Kyiv, seen from London: elevation", degrees_up(LONDON, KYIV), 1.1, 0.05, "°"),
+    ]
+    geo = orbit.GEO_ALTITUDE
+    values += [
+        ("GEO: up and down, straight below", orbit.relay_delay(geo), 0.2387, 5e-5, "s"),
+        ("GEO: up and down, at the edge", orbit.relay_delay(geo, 0), 0.2781, 5e-5, "s"),
+        ("GEO: share of Earth", 100 * orbit.footprint_share(orbit.footprint_angle(geo)), 42.4, 0.05, "%"),
+        ("GEO from Kyiv, straight south: elevation",
+         degrees_up(KYIV, orbit.GroundPoint(0.0, KYIV.lon), geo), 32.2, 0.05, "°"),
+        ("GEO from Kyiv: slant_range() against look()", orbit.slant_range(
+            geo, orbit.look(KYIV, orbit.GroundPoint(0.0, KYIV.lon), geo).elevation),
+         orbit.look(KYIV, orbit.GroundPoint(0.0, KYIV.lon), geo).distance, 1e-6, "km"),
     ]
     origin = orbit.GroundPoint(0.0, 0.0)
     for name, lat, lon, azimuth in (("north", 1, 0, 0), ("east", 0, 1, 90),
@@ -146,6 +164,7 @@ def simulator_values():
         ("EARTH.rotation", orbit.EARTH_ROTATION),
         ("EARTH.siderealDay", orbit.SIDEREAL_DAY),
         ("LIGHT_SPEED", orbit.LIGHT_SPEED),
+        ("GEO_ALTITUDE", orbit.GEO_ALTITUDE),
     ]
     for h in ALTITUDES:
         for name, value in orbit.circular_orbit(h)._asdict().items():
@@ -174,6 +193,9 @@ def simulator_values():
         for degrees in (0, 10, 25):
             angle = math.radians(degrees)
             pairs.append((f"footprintAngle({h}, {angle!r})", orbit.footprint_angle(h, angle)))
+            pairs.append((f"footprintShare({angle!r})", orbit.footprint_share(angle)))
+            pairs.append((f"slantRange({h}, {angle!r})", orbit.slant_range(h, angle)))
+            pairs.append((f"relayDelay({h}, {angle!r})", orbit.relay_delay(h, angle)))
     for _, place, h, degrees in SEEN_FROM:
         angle = math.radians(degrees)
         pairs.append((f"lowestInclination({place.lat!r}, {h}, {angle!r})",
@@ -181,7 +203,36 @@ def simulator_values():
     for degrees, _ in COMPASS:
         angle = math.radians(degrees)
         pairs.append((f"compassName({angle!r})", orbit.compass_name(angle)))
+    for fleet, degrees in FLEETS:       # Python looks at every satellite, JavaScript does not
+        js, limit = js_fleet(fleet), math.radians(degrees)
+        last = len(orbit.constellation_points(fleet, 0.3, 5000)) - 1
+        for name, value in orbit.constellation_points(fleet, 0.3, 5000)[last]._asdict().items():
+            pairs.append((f"constellationPoints({js}, 0.3, 5000)[{last}].{name}", value))
+        for place in (KYIV, QUITO):
+            js_place = f"{{ lat: {place.lat!r}, lon: {place.lon!r} }}"
+            for seconds in range(0, 86400, 7000):
+                pairs.append((f"satellitesInView({js}, 0.3, {js_place}, {limit!r}, {seconds})",
+                              orbit.satellites_in_view(fleet, 0.3, place, limit, seconds)))
+            pairs.append((f"longestGap({js}, 0.3, {js_place}, {limit!r}, 20000)",
+                          orbit.longest_gap(fleet, 0.3, place, limit, 20000)))
     return pairs
+
+
+def js_fleet(fleet):
+    """A Constellation as JavaScript."""
+    return (f"{{ altitude: {fleet.altitude}, inclination: {fleet.inclination!r}, "
+            f"planes: {fleet.planes}, perPlane: {fleet.per_plane} }}")
+
+
+def check_coverage(shares):
+    """Compare the coverage map of the simulator, made of squares of 1°, with covered_share(),
+    which tries single places. Yields (passed, text).
+    """
+    for (fleet, degrees), share in zip(FLEETS, shares):
+        angle = orbit.footprint_angle(fleet.altitude, math.radians(degrees))
+        own = orbit.covered_share(orbit.constellation_points(fleet, 0.3, 5000), angle)
+        yield abs(own - share) < 0.005, (f"{fleet.planes} x {fleet.per_plane} at {fleet.altitude:,} km cover "
+                                         f"{100 * share:.1f}% of Earth (Python: {100 * own:.1f}%)")
 
 
 def check_passes(place, found):
@@ -321,9 +372,11 @@ def main():
         [f"circularOrbit({n})" for n, _ in BAD_ALTITUDES],
         [f"findPasses({', '.join(map(repr, ISS))}, {{ lat: {p.lat!r}, lon: {p.lon!r} }}, 0, 86400)"
          for p in places.values()],
+        [f"coveredShare(coverageMap(constellationPoints({js_fleet(fleet)}, 0.3, 5000), "
+         f"footprintAngle({fleet.altitude}, {math.radians(degrees)!r})))" for fleet, degrees in FLEETS],
     ]
     results = iter(run_javascript([e for group in groups for e in group]))
-    values, refusals, passes = [[next(results) for _ in g] for g in groups]
+    values, refusals, passes, shares = [[next(results) for _ in g] for g in groups]
     differ = [(e, got, value) for (e, value), got in zip(pairs, values)
               if not same(got, value)]
     for expression, got, value in differ:
@@ -335,6 +388,9 @@ def main():
     for (name, place), found in zip(places.items(), passes):
         for passed, text in (*check_passes(place, found), *compare_passes(place, found)):
             report(passed, f"{name}: {text}")
+
+    for passed, text in check_coverage(shares):
+        report(passed, text)
 
     print(f"{wrong} wrong" if wrong else "All numbers agree.")
     return 1 if wrong else 0

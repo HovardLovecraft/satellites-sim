@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 250">
+  <title>Two pictures of Earth in four places on its yearly way around the Sun, with an orbit plane drawn as a line through Earth. On the left the line always points the same way, so in some months it points at the Sun and in others across. On the right the line turns together with the direction to the Sun, and the angle between them stays the same.</title>
+  <defs>
+    <marker id="fixed-and-turning-plane-muted" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--sim-muted)"/></marker>
+  </defs>
+  <circle cx="92" cy="128" r="62" fill="none" stroke="var(--sim-grid)" stroke-width="1.5"/>
+  <circle cx="92" cy="128" r="13" fill="var(--sim-signal)"/>
+  <path d="M70 148 A30 30 0 0 0 114 148" fill="none" stroke="var(--sim-muted)" stroke-width="1.5" marker-end="url(#fixed-and-turning-plane-muted)"/>
+  <circle cx="154.0" cy="128.0" r="14" fill="var(--sim-earth)"/>
+  <path d="M154.0 114.0A14 14 0 0 1 154.0 142.0z" fill="var(--sim-space)" fill-opacity="0.65"/>
+  <path d="M132.7 136.6L175.3 119.4" stroke="var(--sim-orbit)" stroke-width="2.5"/>
+  <circle cx="92.0" cy="66.0" r="14" fill="var(--sim-earth)"/>
+  <path d="M78.0 66.0A14 14 0 0 1 106.0 66.0z" fill="var(--sim-space)" fill-opacity="0.65"/>
+  <path d="M70.7 74.6L113.3 57.4" stroke="var(--sim-orbit)" stroke-width="2.5"/>
+  <circle cx="30.0" cy="128.0" r="14" fill="var(--sim-earth)"/>
+  <path d="M30.0 142.0A14 14 0 0 1 30.0 114.0z" fill="var(--sim-space)" fill-opacity="0.65"/>
+  <path d="M8.7 136.6L51.3 119.4" stroke="var(--sim-orbit)" stroke-width="2.5"/>
+  <circle cx="92.0" cy="190.0" r="14" fill="var(--sim-earth)"/>
+  <path d="M106.0 190.0A14 14 0 0 1 78.0 190.0z" fill="var(--sim-space)" fill-opacity="0.65"/>
+  <path d="M70.7 198.6L113.3 181.4" stroke="var(--sim-orbit)" stroke-width="2.5"/>
+  <g fill="var(--sim-ink)" text-anchor="middle"><text x="92" y="24">plane stands still</text><text x="92" y="236" fill="var(--sim-force)">light keeps changing</text></g>
+  <circle cx="268" cy="128" r="62" fill="none" stroke="var(--sim-grid)" stroke-width="1.5"/>
+  <circle cx="268" cy="128" r="13" fill="var(--sim-signal)"/>
+  <path d="M246 148 A30 30 0 0 0 290 148" fill="none" stroke="var(--sim-muted)" stroke-width="1.5" marker-end="url(#fixed-and-turning-plane-muted)"/>
+  <circle cx="330.0" cy="128.0" r="14" fill="var(--sim-earth)"/>
+  <path d="M330.0 114.0A14 14 0 0 1 330.0 142.0z" fill="var(--sim-space)" fill-opacity="0.65"/>
+  <path d="M308.7 136.6L351.3 119.4" stroke="var(--sim-orbit)" stroke-width="2.5"/>
+  <circle cx="268.0" cy="66.0" r="14" fill="var(--sim-earth)"/>
+  <path d="M254.0 66.0A14 14 0 0 1 282.0 66.0z" fill="var(--sim-space)" fill-opacity="0.65"/>
+  <path d="M276.6 87.3L259.4 44.7" stroke="var(--sim-orbit)" stroke-width="2.5"/>
+  <circle cx="206.0" cy="128.0" r="14" fill="var(--sim-earth)"/>
+  <path d="M206.0 142.0A14 14 0 0 1 206.0 114.0z" fill="var(--sim-space)" fill-opacity="0.65"/>
+  <path d="M227.3 119.4L184.7 136.6" stroke="var(--sim-orbit)" stroke-width="2.5"/>
+  <circle cx="268.0" cy="190.0" r="14" fill="var(--sim-earth)"/>
+  <path d="M282.0 190.0A14 14 0 0 1 254.0 190.0z" fill="var(--sim-space)" fill-opacity="0.65"/>
+  <path d="M259.4 168.7L276.6 211.3" stroke="var(--sim-orbit)" stroke-width="2.5"/>
+  <g fill="var(--sim-ink)" text-anchor="middle"><text x="268" y="24">plane turns 1° a day</text><text x="268" y="236" fill="var(--sim-footprint)">light stays the same</text></g>
+</svg>

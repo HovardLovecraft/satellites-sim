@@ -61,7 +61,7 @@
     Motion.redraw();
   }
 
-  const share = (angle) => 50 * (1 - Math.cos(angle));      // % of the surface of a ball
+  const share = (angle) => 100 * footprintShare(angle);     // %
 
   function describe() {
     const reach = (angle) => formatKm(angle * EARTH.radius);

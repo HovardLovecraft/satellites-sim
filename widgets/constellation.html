@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build a constellation</title>
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/theme.css">
+<link rel="stylesheet" href="../assets/sim.css">
+<script src="../assets/motion.js"></script>
+</head>
+<body data-autoplay>
+<h1>Build a constellation</h1>
+<div class="sim-split">
+  <canvas id="globe" style="aspect-ratio: 1; max-height: 24rem; touch-action: pan-y; cursor: grab" role="img" aria-label="Earth turning inside the orbit planes of the constellation, to scale, with all satellites moving along them."></canvas>
+  <canvas id="map" style="aspect-ratio: 2" role="img" aria-label="A map of the world. Green areas have at least one satellite high enough in the sky; the rest are gaps."></canvas>
+</div>
+<ul class="sim-legend">
+  <li><i style="border-top: 2px solid var(--sim-orbit)"></i> orbit planes</li>
+  <li><i style="border-top: 6px dotted var(--sim-satellite)"></i> satellites</li>
+  <li><i style="height: 0.9rem; background: var(--sim-footprint); opacity: 0.25"></i> one satellite in view</li>
+  <li><i style="height: 0.9rem; background: var(--sim-footprint); opacity: 0.65"></i> several</li>
+</ul>
+<div class="sim-controls">
+  <label>Orbit planes <output id="planes-value"></output>
+    <input id="planes" type="range" min="1" max="72" step="1"></label>
+  <label>Satellites in each plane <output id="each-value"></output>
+    <input id="each" type="range" min="1" max="24" step="1"></label>
+  <label>Altitude <output id="altitude-value"></output>
+    <input id="altitude" type="range" min="0" max="1000" step="1"></label>
+  <label>Inclination <output id="inclination-value"></output>
+    <input id="inclination" type="range" min="0" max="180" step="0.1"></label>
+  <label>Minimum elevation <output id="elevation-value"></output>
+    <input id="elevation" type="range" min="0" max="30" step="1"></label>
+  <label>Observer <select id="observer"></select></label>
+</div>
+<div class="sim-presets" role="group" aria-label="Constellations">
+  <button type="button" data-fleet="1 1 550 53 25">One satellite</button>
+  <button type="button" data-fleet="1 22 550 53 25">One full plane</button>
+  <button type="button" data-fleet="72 22 550 53 25">Starlink, first shell</button>
+  <button type="button" data-fleet="6 4 20200 55 5">GPS</button>
+  <button type="button" data-fleet="1 3 35786 0 5">Three geostationary</button>
+</div>
+<dl class="sim-readouts">
+  <div><dt>Satellites</dt><dd id="total"></dd></div>
+  <div><dt>Earth covered now</dt><dd id="covered"></dd></div>
+  <div><dt id="seen-label"></dt><dd id="seen"></dd></div>
+  <div><dt id="gap-label"></dt><dd id="gap"></dd></div>
+</dl>
+<p id="explain"></p>
+<p class="sim-note">One second here is 3 minutes in space. Drag the globe to look at it from another side. The planes and satellites are spread evenly; real constellations differ a little.</p>
+<script src="../assets/js/sim.js"></script>
+<script src="../assets/js/orbit.js"></script>
+<script src="../assets/js/coast.js"></script>
+<script src="../assets/js/map.js"></script>
+<script>
+  const RATE = 180;                           // seconds in space per second on the screen
+  const byId = (id) => document.getElementById(id);
+  const sliders = ["planes", "each", "altitude", "inclination", "elevation"].map(byId);
+  const camera = { around: radians(50), above: radians(24) };
+  const shade = document.createElement("canvas");           // the coverage map, 1 pixel per degree
+  shade.width = 360;
+  shade.height = 180;
+
+  let fleet, minElevation, angle, period, total, observer = CITIES[0];
+  let outlined;                               // are there few enough footprints to draw each one?
+  let time = 0, crossing = 0;
+  let sinceShade = Infinity;                  // s on the screen since the last coverage map
+
+  // Start with the first satellite on its way to the observer.
+  function restart() {
+    const reach = Math.sin(observer.lat) / Math.max(Math.sin(fleet.inclination), 1e-9);
+    const hit = Math.asin(Math.max(-1, Math.min(1, reach)));
+    const east = Math.atan2(Math.cos(fleet.inclination) * Math.sin(hit), Math.cos(hit));
+    time = 0;
+    crossing = observer.lon - east + EARTH.rotation * hit / (2 * Math.PI) * period;
+  }
+
+  function update() {
+    const [planes, each, altitude, inclination, elevation] = sliders.map((slider) => Number(slider.value));
+    fleet = { planes, perPlane: each, altitude: sliderToAltitude(altitude), inclination: radians(inclination) };
+    minElevation = radians(elevation);
+    angle = footprintAngle(fleet.altitude, minElevation);
+    period = circularOrbit(fleet.altitude).period;
+    total = planes * each;
+    outlined = total <= 100 && total * footprintShare(angle) < 3;
+    sinceShade = Infinity;
+    showValue(byId("planes"), String(planes));
+    showValue(byId("each"), String(each));
+    showValue(byId("altitude"), formatKm(fleet.altitude));
+    showValue(byId("inclination"), formatDegrees(fleet.inclination));
+    showValue(byId("elevation"), formatDegrees(minElevation, 0));
+    byId("total").textContent = `${planes} × ${each} = ${total.toLocaleString("en-US")}`;
+    byId("seen-label").textContent = `In view from ${observer.name} now`;
+    byId("gap-label").textContent = `Longest gap in ${observer.name}`;
+    const highest = Math.min(fleet.inclination, Math.PI - fleet.inclination) + angle;
+    const gap = longestGap(fleet, crossing, observer, minElevation, 2 * 86400);
+    byId("gap").textContent = Math.abs(observer.lat) > highest ? "never in view"
+      : gap ? formatDuration(gap) : "none";
+    byId("explain").textContent = describe(highest);
+    Motion.redraw();
+  }
+
+  function describe(highest) {
+    const across = 2 * angle * EARTH.radius, apart = 2 * Math.PI * EARTH.radius / fleet.perPlane;
+    const along = fleet.perPlane === 1 ? `A footprint is ${formatKm(across)} across.`
+      : across >= apart
+        ? `Satellites of one plane are ${formatKm(apart)} apart and each footprint is ${formatKm(across)} across, so along the plane they form a chain without gaps.`
+        : `Satellites of one plane are ${formatKm(apart)} apart, but each footprint is only ${formatKm(across)} across. At least ${Math.ceil(Math.PI / angle)} satellites per plane are needed to close the chain.`;
+    const limit = highest >= Math.PI / 2 ? "The footprints reach both poles."
+      : `Nobody beyond ${formatDegrees(highest, 0)} north or south ever gets a satellite, however many you add.`;
+    return `${along} ${limit}`;
+  }
+
+  function draw(dt) {
+    time += dt * RATE;
+    sinceShade += dt;
+    const points = constellationPoints(fleet, crossing, time);
+    const visible = points.map((p) => look(observer, p, fleet.altitude).elevation >= minElevation);
+    byId("seen").textContent = visible.filter(Boolean).length;
+    if (total <= 200 || sinceShade > 0.1) {
+      const counts = coverageMap(points, angle);
+      const share = 100 * (total === 1 ? footprintShare(angle) : coveredShare(counts));
+      byId("covered").textContent = `${share.toFixed(share < 10 ? 1 : 0)}%`;
+      paintShade(counts);
+      sinceShade = 0;
+    }
+    const size = total <= 4 ? 7 : total <= 100 ? 4.5 : 2.2;
+    drawMapView(points, size);
+    drawGlobeView(points, visible, size);
+  }
+
+  // More satellites in view: stronger green. No satellite: no colour.
+  const green = (() => {
+    const ctx = document.createElement("canvas").getContext("2d");
+    ctx.fillStyle = simColor("footprint");
+    ctx.fillRect(0, 0, 1, 1);
+    return ctx.getImageData(0, 0, 1, 1).data;
+  })();
+  function paintShade(counts) {
+    const ctx = shade.getContext("2d");
+    const image = ctx.createImageData(360, 180);
+    for (let i = 0; i < counts.length; i++) {
+      if (!counts[i]) continue;
+      image.data.set([green[0], green[1], green[2], 180 - 120 * 0.75 ** (counts[i] - 1)], 4 * i);
+    }
+    ctx.putImageData(image, 0, 0);
+  }
+
+  // The places below one orbit plane at this moment
+  function planeOnGround(plane) {
+    const node = crossing + 2 * Math.PI * plane / fleet.planes - EARTH.rotation * time;
+    return Array.from({ length: 121 }, (_, i) => {
+      const u = 2 * Math.PI * i / 120;
+      const east = Math.atan2(Math.cos(fleet.inclination) * Math.sin(u), Math.cos(u));
+      return { lat: Math.asin(Math.sin(fleet.inclination) * Math.sin(u)), lon: wrapAngle(node + east) };
+    });
+  }
+
+  function drawMapView(points, size) {
+    const { ctx, width } = fitCanvas(byId("map"));
+    const map = drawMap(ctx, 0, 0, width, shade);
+    if (fleet.planes <= 8) {
+      for (let p = 0; p < fleet.planes; p++) map.trace(planeOnGround(p), { color: "orbit", width: 1, alpha: 0.5 });
+    }
+    if (outlined) {
+      for (const p of points) map.trace(circleAround(p, angle, 90), { color: "footprint", width: 1.5 });
+    }
+    for (const p of points) spot(ctx, ...map.at(p), total > 100 && width < 480 ? 1.2 : size);
+    const [x, y] = map.at(observer);
+    drawDot(ctx, x, y, "observer", 5);
+    drawLabel(ctx, observer.name, x, y + 22, { align: "center" });
+  }
+
+  function drawGlobeView(points, visible, size) {
+    const { ctx, width, height } = fitCanvas(byId("globe"));
+    const scale = (EARTH.radius + fleet.altitude) / EARTH.radius;
+    const radius = (Math.min(width, height) / 2 - 10) / Math.max(1.12, scale);
+    const turned = EARTH.rotation * time - crossing;
+    const globe = drawGlobe(ctx, width / 2, height / 2, radius, camera, turned);
+    const inSpace = (place) => globe.ground(toVector(place)).map((v) => v * scale);
+    const faint = Math.max(0.12, 0.9 / Math.sqrt(fleet.planes));
+    for (let p = 0; p < fleet.planes; p++) {
+      globe.trace(planeOnGround(p).map(inSpace), { color: "orbit", width: fleet.planes > 8 ? 1 : 1.5, alpha: faint },
+        fleet.planes > 8 ? undefined : { color: "orbit", width: 1, dash: [2, 4], alpha: 0.4 * faint });
+    }
+    if (outlined) {
+      for (const p of points) {
+        const edge = circleAround(p, angle, 60).map((place) => globe.ground(toVector(place)));
+        globe.fill(edge, "footprint");
+        globe.trace(edge, { color: "footprint", width: 1.5 });
+      }
+    }
+    const place = globe.at(globe.ground(toVector(observer)));
+    points.forEach((p, i) => {
+      const { x, y, hidden } = globe.at(inSpace(p));
+      if (hidden && total > 100) return;
+      if (visible[i] && !place.hidden) {
+        ctx.beginPath();
+        ctx.moveTo(place.x, place.y);
+        ctx.lineTo(x, y);
+        applyStroke(ctx, { color: "observer", width: 1.5 });
+      }
+      ctx.globalAlpha = hidden ? 0.35 : 1;
+      spot(ctx, x, y, size);
+      ctx.globalAlpha = 1;
+    });
+    if (place.hidden) return;
+    drawDot(ctx, place.x, place.y, "observer", 5);
+    drawLabel(ctx, observer.name, place.x, place.y + 22, { align: "center" });
+  }
+
+  function spot(ctx, x, y, size) {
+    if (size > 3) return drawDot(ctx, x, y, "satellite", size);
+    traceCircle(ctx, x, y, size);             // many small ones: no outline
+    ctx.fillStyle = simColor("satellite");
+    ctx.fill();
+  }
+
+  function choose(values) {
+    const [planes, each, altitude, inclination, elevation] = values.split(" ").map(Number);
+    [planes, each, altitudeToSlider(altitude), inclination, elevation]
+      .forEach((value, i) => { sliders[i].value = value; });
+    update();
+    restart();
+    update();
+  }
+
+  for (const slider of sliders) slider.addEventListener("input", update);
+  citySelect(byId("observer"), (city) => {
+    observer = city;
+    restart();
+    update();
+  });
+  for (const button of document.querySelectorAll("[data-fleet]")) {
+    button.addEventListener("click", () => choose(button.dataset.fleet));
+  }
+  const globeCanvas = byId("globe");
+  globeCanvas.addEventListener("pointerdown", (event) => globeCanvas.setPointerCapture(event.pointerId));
+  globeCanvas.addEventListener("pointermove", (event) => {
+    if (!globeCanvas.hasPointerCapture(event.pointerId)) return;
+    camera.around -= event.movementX * 0.008;
+    camera.above = Math.max(-1.5, Math.min(1.5, camera.above + event.movementY * 0.008));
+    Motion.redraw();
+  });
+  choose("1 1 550 53 25");
+  Motion.loop(draw);
+</script>
+</body>
+</html>
