@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A call through one satellite</title>
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/theme.css">
+<link rel="stylesheet" href="../assets/sim.css">
+<script src="../assets/motion.js"></script>
+</head>
+<body data-autoplay>
+<h1>A call through one satellite</h1>
+<canvas id="view" style="height: 20rem" role="img" aria-label="Earth from the side, to scale, with a satellite above it. Two people stand at opposite edges of its footprint, and a signal travels from one to the satellite and down to the other, and back."></canvas>
+<canvas id="ruler" style="height: 6rem" role="img" aria-label="A ruler in milliseconds. It shows how long the signal travels one way, next to the delays that people notice in a conversation."></canvas>
+<div class="sim-controls">
+  <label>Altitude <output id="altitude-value"></output>
+    <input id="altitude" type="range" min="0" max="1000" step="1"></label>
+</div>
+<div class="sim-presets" role="group" aria-label="Altitudes of real satellites">
+  <button type="button" data-altitude="550">Starlink</button>
+  <button type="button" data-altitude="2000">2,000 km</button>
+  <button type="button" data-altitude="20200">GPS</button>
+  <button type="button" data-altitude="35786">Geostationary</button>
+</div>
+<dl class="sim-readouts">
+  <div><dt>Share of Earth it sees</dt><dd id="share"></dd></div>
+  <div><dt>One way, up and down</dt><dd id="delay"></dd></div>
+  <div><dt>Question and answer</dt><dd id="answer"></dd></div>
+  <div><dt>Signal, next to 550 km</dt><dd id="signal"></dd></div>
+  <div><dt>One lap (period)</dt><dd id="period"></dd></div>
+</dl>
+<p id="explain"></p>
+<p class="sim-note">The signal is slowed down: one second here is 0.1 s in space. The picture is to scale and zooms to fit. The shorter time is for people right below the satellite, the longer one for people at the edge.</p>
+<script src="../assets/js/sim.js"></script>
+<script src="../assets/js/orbit.js"></script>
+<script>
+  const SLOWER = 10;                          // seconds on the screen per second in space
+  const PAUSE = 0.5;                          // s on the screen, before each answer
+  const COMPARE = 550;                        // km, for the strength of the signal
+  const byId = (id) => document.getElementById(id);
+  const slider = byId("altitude");
+  let altitude, angle;                        // km; radius of the footprint, radians
+  let shortest, longest;                      // one way, s
+  let clock = 0;                              // s on the screen since the call began
+
+  const ms = (seconds) => 1000 * seconds < 10 ? (1000 * seconds).toFixed(1) : (1000 * seconds).toFixed(0);
+
+  function choose(km) {
+    altitude = km;
+    angle = footprintAngle(km);
+    shortest = relayDelay(km);
+    longest = relayDelay(km, 0);
+    clock = 0;
+    const across = formatKm(2 * angle * EARTH.radius);
+    const weaker = (km / COMPARE) ** 2;
+    showValue(slider, formatKm(km));
+    byId("share").textContent = `${(100 * footprintShare(angle)).toFixed(1)}%`;
+    byId("delay").textContent = `${ms(shortest)} to ${ms(longest)} ms`;
+    byId("answer").textContent = `${ms(2 * shortest)} to ${ms(2 * longest)} ms`;
+    byId("signal").textContent = km === COMPARE ? "the same"
+      : weaker > 1 ? `${weaker < 10 ? weaker.toFixed(1) : Math.round(weaker).toLocaleString("en-US")} times weaker`
+        : `${(1 / weaker).toFixed(1)} times stronger`;
+    byId("period").textContent = formatDuration(circularOrbit(km).period);
+    byId("explain").textContent =
+      `From ${formatKm(km)} the satellite connects people up to ${across} apart. ` + (longest < 0.05
+        ? "The signal is there almost at once, but the footprint is small and soon moves on."
+        : longest < 0.2 ? "The footprint is large. The signal needs a moment, but nobody would notice it in a call."
+          : `The footprint is huge, but the answer comes back after ${(2 * shortest).toFixed(2)} s at best: everybody notices that in a call.`);
+    Motion.redraw();
+  }
+
+  function draw(dt) {
+    clock += dt;
+    drawView();
+    drawRuler();
+  }
+
+  function drawView() {
+    const { ctx, width, height } = fitCanvas(byId("view"));
+    const radius = EARTH.radius + altitude;
+    const lowest = EARTH.radius * Math.cos(angle);
+    const bottom = lowest - 0.35 * (radius - lowest);
+    const scale = Math.min((width - 90) / (2 * EARTH.radius * Math.sin(angle)), (height - 56) / (radius - bottom));
+    const cx = width / 2;
+    const cy = (height + 20) / 2 + (radius + bottom) / 2 * scale;       // the centre of Earth
+    const at = (turn, r = EARTH.radius) => [cx + r * scale * Math.sin(turn), cy - r * scale * Math.cos(turn)];
+    const you = at(-angle), friend = at(angle), satellite = at(0, radius);
+
+    traceCircle(ctx, cx, cy, EARTH.radius * scale);
+    ctx.fillStyle = simColor("earth");
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(cx, cy, EARTH.radius * scale, -Math.PI / 2 - angle, -Math.PI / 2 + angle);
+    ctx.strokeStyle = simColor("footprint");
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(...you);
+    ctx.lineTo(...satellite);
+    ctx.lineTo(...friend);
+    ctx.strokeStyle = simColor("signal");
+    ctx.lineWidth = 1.25;
+    ctx.setLineDash([3, 5]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // The question flies to the right, and after a pause the answer flies back.
+    const flight = longest * SLOWER;
+    const turnTime = flight + PAUSE;
+    const since = clock % (2 * turnTime);
+    const answering = since >= turnTime;
+    const part = Motion.reduced && !clock ? 0.3 : (since % turnTime) / flight;
+    const along = (p) => {                    // from you (0) through the satellite (0.5) to the friend (1)
+      const q = Math.max(0, Math.min(1, answering ? 1 - p : p));
+      const [from, to, t] = q < 0.5 ? [you, satellite, 2 * q] : [satellite, friend, 2 * q - 1];
+      return [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t];
+    };
+    if (part <= 1) {
+      ctx.beginPath();
+      for (let i = 0; i <= 12; i++) ctx.lineTo(...along(part - 0.12 * (1 - i / 12)));
+      ctx.strokeStyle = simColor("signal");
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      traceCircle(ctx, ...along(part), 6);
+      ctx.fillStyle = simColor("signal");
+      ctx.fill();
+    }
+    dot(ctx, ...you, "observer", 6);
+    dot(ctx, ...friend, "observer", 6);
+    dot(ctx, ...satellite, "satellite", 7);
+    const side = EARTH.radius * scale < 60 ? 5 : -12;       // beside the dots when Earth is small
+    drawLabel(ctx, "you", you[0] - (side > 0 ? 10 : 0), you[1] + side, { align: "right" });
+    drawLabel(ctx, "friend", friend[0] + (side > 0 ? 10 : 0), friend[1] + side);
+    drawLabel(ctx, `${formatKm(altitude)} up`, satellite[0], satellite[1] - 14, { align: "center" });
+    drawLabel(ctx, answering ? "answer" : "question", 4, 18, { color: simColor("signal") });
+  }
+
+  function dot(ctx, x, y, color, size) {
+    traceCircle(ctx, x, y, size);
+    ctx.fillStyle = simColor(color);
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = simColor("space");
+    ctx.stroke();
+  }
+
+  // One-way delay, from 0 to 450 ms. 150 and 400 ms are from ITU-T Recommendation G.114.
+  function drawRuler() {
+    const { ctx, width } = fitCanvas(byId("ruler"));
+    const left = 14, right = width - 14, top = 34, bar = 20;
+    const x = (seconds) => left + (right - left) * seconds / 0.45;
+    ctx.fillStyle = simColor("panel");
+    ctx.fillRect(left, top, right - left, bar);
+    ctx.fillStyle = simColor("signal");
+    ctx.fillRect(x(shortest), top, Math.max(4, x(longest) - x(shortest)), bar);
+    for (const [seconds, text] of [[0.15, "hardly noticed"], [0.4, "too long"]]) {
+      ctx.beginPath();
+      ctx.moveTo(x(seconds), top - 8);
+      ctx.lineTo(x(seconds), top + bar);
+      ctx.strokeStyle = simColor("ink");
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      drawLabel(ctx, seconds < 0.2 ? `← ${text}` : `${text} →`, x(seconds), top - 14, { align: seconds < 0.2 ? "right" : "center" });
+    }
+    for (let tick = 0; tick <= 400; tick += 100) {
+      ctx.fillStyle = simColor("muted");
+      ctx.fillRect(x(tick / 1000) - 0.5, top + bar, 1, 6);
+      drawLabel(ctx, tick ? String(tick) : "0 ms", x(tick / 1000), top + bar + 21, { align: "center", color: simColor("muted") });
+    }
+  }
+
+  slider.addEventListener("input", () => choose(sliderToAltitude(Number(slider.value))));
+  for (const button of document.querySelectorAll("[data-altitude]")) {
+    button.addEventListener("click", () => {
+      slider.value = altitudeToSlider(Number(button.dataset.altitude));
+      choose(Number(button.dataset.altitude));
+    });
+  }
+  slider.value = altitudeToSlider(35786);
+  choose(35786);
+  Motion.loop(draw);
+</script>
+</body>
+</html>

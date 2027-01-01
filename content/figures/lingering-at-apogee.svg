@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 335">
+  <title>A long narrow orbit, drawn to scale, with Earth near its lower end and a dot for every half hour. Around the highest point, far above the north, the dots crowd together. Around the lowest point, in the south, they are far apart.</title>
+  <path d="M14 267.2H246" stroke="var(--sim-grid)" stroke-width="2"/>
+  <circle cx="130" cy="267.2" r="33.6" fill="var(--sim-earth)"/>
+  <ellipse cx="130" cy="164.0" rx="94.6" ry="140.0" fill="none" stroke="var(--sim-orbit)" stroke-width="1.5"/>
+  <circle cx="130.0" cy="304.0" r="4.5" fill="var(--sim-satellite)"/>
+  <circle cx="196.6" cy="263.5" r="4.5" fill="var(--sim-satellite)"/>
+  <circle cx="218.6" cy="212.8" r="4.5" fill="var(--sim-satellite)"/>
+  <circle cx="224.5" cy="170.9" r="4.5" fill="var(--sim-satellite)"/>
+  <circle cx="222.7" cy="136.3" r="4.5" fill="var(--sim-satellite)"/>
+  <circle cx="216.6" cy="107.8" r="4.5" fill="var(--sim-satellite)"/>
+  <circle cx="207.7" cy="84.3" r="4.5" fill="var(--sim-satellite)"/>
+  <circle cx="197.0" cy="65.2" r="4.5" fill="var(--sim-satellite)"/>
+  <circle cx="184.9" cy="50.0" r="4.5" fill="var(--sim-satellite)"/>
+  <circle cx="171.9" cy="38.5" r="4.5" fill="var(--sim-satellite)"/>
+  <circle cx="158.3" cy="30.4" r="4.5" fill="var(--sim-satellite)"/>
+  <circle cx="144.2" cy="25.6" r="4.5" fill="var(--sim-satellite)"/>
+  <circle cx="130.0" cy="24.0" r="4.5" fill="var(--sim-satellite)"/>
+  <circle cx="115.8" cy="25.6" r="4.5" fill="var(--sim-satellite)"/>
+  <circle cx="101.7" cy="30.4" r="4.5" fill="var(--sim-satellite)"/>
+  <circle cx="88.1" cy="38.5" r="4.5" fill="var(--sim-satellite)"/>
+  <circle cx="75.1" cy="50.0" r="4.5" fill="var(--sim-satellite)"/>
+  <circle cx="63.0" cy="65.2" r="4.5" fill="var(--sim-satellite)"/>
+  <circle cx="52.3" cy="84.3" r="4.5" fill="var(--sim-satellite)"/>
+  <circle cx="43.4" cy="107.8" r="4.5" fill="var(--sim-satellite)"/>
+  <circle cx="37.3" cy="136.3" r="4.5" fill="var(--sim-satellite)"/>
+  <circle cx="35.5" cy="170.9" r="4.5" fill="var(--sim-satellite)"/>
+  <circle cx="41.4" cy="212.8" r="4.5" fill="var(--sim-satellite)"/>
+  <circle cx="63.4" cy="263.5" r="4.5" fill="var(--sim-satellite)"/>
+  <g fill="var(--sim-ink)">
+    <text x="130" y="272.2" text-anchor="middle">Earth</text>
+    <text x="352" y="28" text-anchor="end">apogee, 39,800 km</text>
+    <text x="352" y="322.8" text-anchor="end">perigee, 600 km</text>
+    <text x="352" y="221.2" text-anchor="end">north of the</text><text x="352" y="239.2" text-anchor="end">equator: 11 h</text>
+    <text x="352" y="272.2" text-anchor="end" fill="var(--sim-muted)">equator</text>
+  </g>
+</svg>

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 350">
+  <title>Four kinds of orbits around Earth, drawn to scale. Low Earth orbit is a thin shell right above the ground. The orbit of GPS is a circle about four times as wide as Earth, the geostationary orbit a circle almost seven times as wide. A highly elliptical orbit starts close to Earth and reaches out a little beyond the geostationary one.</title>
+  <circle cx="180" cy="178" r="31.4" fill="var(--sim-orbit)" fill-opacity="0.35"/>
+  <circle cx="180" cy="178" r="23.9" fill="var(--sim-earth)"/>
+  <circle cx="180" cy="178" r="99.6" fill="none" stroke="var(--sim-orbit)" stroke-width="2"/>
+  <circle cx="180" cy="178" r="158.0" fill="none" stroke="var(--sim-orbit)" stroke-width="2"/>
+  <ellipse cx="253.4" cy="178" rx="99.5" ry="67.2" transform="rotate(-38 180 178)" fill="none" stroke="var(--sim-signal)" stroke-width="2" stroke-dasharray="6 4"/>
+  <circle cx="93.7" cy="128.2" r="5" fill="var(--sim-satellite)"/>
+  <circle cx="36.8" cy="244.8" r="5" fill="var(--sim-satellite)"/>
+  <g fill="var(--sim-ink)">
+    <text x="180" y="183" text-anchor="middle">Earth</text>
+    <text x="180" y="230" text-anchor="middle">LEO</text>
+    <text x="180" y="262" text-anchor="middle">MEO: GPS</text>
+    <text x="180" y="324" text-anchor="middle">GEO</text>
+    <text x="352" y="20" text-anchor="end" fill="var(--sim-signal)">HEO</text>
+  </g>
+</svg>

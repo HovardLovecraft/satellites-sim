@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 275">
+  <title>Earth from the side with three circles seen edge-on. A circle that stays above the latitude of Kyiv does not go around the centre of Earth, so it is impossible. A tilted circle through the centre passes over Kyiv and then goes far south. Only the circle above the equator stays above one spot.</title>
+  <circle cx="150" cy="150" r="62" fill="var(--sim-earth)"/>
+  <path d="M32 150H268" stroke="var(--sim-orbit)" stroke-width="2.5"/>
+  <path d="M74.9 241.0L225.1 59.0" stroke="var(--sim-orbit)" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <path d="M50 72.2H250" stroke="var(--sim-force)" stroke-width="2" stroke-dasharray="2 4"/>
+  <circle cx="150" cy="150" r="3.5" fill="var(--sim-ink)"/>
+  <circle cx="189.5" cy="102.2" r="5" fill="var(--sim-observer)"/>
+  <circle cx="268" cy="150" r="6" fill="var(--sim-satellite)"/>
+  <g fill="var(--sim-ink)">
+    <text x="144" y="172" text-anchor="middle">centre</text>
+    <text x="180.5" y="108.2" text-anchor="end">Kyiv</text>
+    <text x="8" y="24" fill="var(--sim-force)">impossible: misses the centre</text>
+    <text x="352" y="116" text-anchor="end">above</text><text x="352" y="134" text-anchor="end">the equator:</text><text x="352" y="152" text-anchor="end">hovers</text>
+    <text x="352" y="242" text-anchor="end">tilted: over Kyiv</text><text x="352" y="260" text-anchor="end">once a day</text>
+  </g>
+  <path d="M76 30V68.2" stroke="var(--sim-force)" stroke-width="1"/>
+  <path d="M232 234L102 214" stroke="var(--sim-grid)" stroke-width="1.5"/>
+</svg>

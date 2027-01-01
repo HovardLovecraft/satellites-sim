@@ -82,8 +82,9 @@ function drawDot(ctx, x, y, color, radius = 6) {
  * Draw a flat map of the world, twice as wide as it is high, and return what is needed to draw
  * on it: at(place) gives [x, y]; trace(places, style) draws a line, which may leave the map on one
  * side and come back on the other; fill(places, color) shades the area inside a closed line.
+ * `shade`, if given, is a picture of the whole world that goes under the coastlines.
  */
-function drawMap(ctx, left, top, width) {
+function drawMap(ctx, left, top, width, shade) {
   const height = width / 2;
   const at = ({ lat, lon }) => [left + (lon / (2 * Math.PI) + 0.5) * width, top + (0.5 - lat / Math.PI) * height];
 
@@ -132,6 +133,7 @@ function drawMap(ctx, left, top, width) {
 
   ctx.fillStyle = simColor("earth");
   ctx.fillRect(left, top, width, height);
+  if (shade) ctx.drawImage(shade, left, top, width, height);
   ctx.beginPath();
   for (let lon = -120; lon <= 120; lon += 60) {
     const [x] = at({ lat: 0, lon: radians(lon) });

@@ -11,6 +11,7 @@ const EARTH = Object.freeze({
   siderealDay: 86164.1,   // s, one full turn relative to the stars
 });
 const LIGHT_SPEED = 299792.458; // km/s
+const GEO_ALTITUDE = 35786;     // km, where one lap takes a sidereal day
 
 /**
  * A circular orbit around a spherical Earth, with no air drag.
@@ -153,6 +154,25 @@ function footprintAngle(altitude, minElevation = 0) {
   return Math.acos(EARTH.radius / (EARTH.radius + altitude) * Math.cos(minElevation)) - minElevation;
 }
 
+/** The share of Earth's surface, from 0 to 1, inside a footprint with the radius `angle`. */
+function footprintShare(angle) {
+  return (1 - Math.cos(angle)) / 2;
+}
+
+/** The distance, in km, to a satellite that an observer sees `elevation` radians up. */
+function slantRange(altitude, elevation) {
+  const level = EARTH.radius * Math.cos(elevation);
+  return Math.sqrt((EARTH.radius + altitude) ** 2 - level ** 2) - EARTH.radius * Math.sin(elevation);
+}
+
+/**
+ * Seconds that a signal needs from the ground to a satellite and down to the ground again. Both
+ * ends see the satellite at the same elevation; straight up is the shortest way.
+ */
+function relayDelay(altitude, elevation = Math.PI / 2) {
+  return 2 * slantRange(altitude, elevation) / LIGHT_SPEED;
+}
+
 /**
  * The lowest inclination, in radians, at which a satellite can ever be seen from a latitude, at
  * least `minElevation` radians above the horizon.
@@ -203,4 +223,108 @@ function findPasses(altitude, inclination, crossing, observer, from, to) {
     previous = now;
   }
   return passes;
+}
+
+// A constellation is { altitude, inclination, planes, perPlane }: orbit planes spread evenly around
+// the globe, with satellites spread evenly along each plane. Each plane flies a little ahead of the
+// plane before it: all these leads add up to one gap between satellites.
+
+/** How far the first satellite of a plane is ahead of the first one of plane 0, in radians. */
+function planeLead({ planes, perPlane }, plane) {
+  return 2 * Math.PI * plane / planes / perPlane;
+}
+
+/**
+ * The subsatellite points of all satellites, plane by plane. The first satellite is the one of
+ * subsatellitePoint() with the same `crossing`.
+ */
+function constellationPoints(constellation, crossing, seconds) {
+  const { altitude, inclination, planes, perPlane } = constellation;
+  const { period } = circularOrbit(altitude);
+  const points = [];
+  for (let plane = 0; plane < planes; plane++) {
+    for (let number = 0; number < perPlane; number++) {
+      const ahead = (number / perPlane + planeLead(constellation, plane) / (2 * Math.PI)) * period;
+      const node = crossing + 2 * Math.PI * plane / planes + EARTH.rotation * ahead;
+      points.push(subsatellitePoint(altitude, inclination, node, seconds + ahead));
+    }
+  }
+  return points;
+}
+
+/**
+ * How many satellites an observer sees at least `minElevation` radians above the horizon.
+ *
+ * It doesn't look at every satellite. In each plane it finds the stretch of the orbit that the
+ * observer can see, and counts the satellites that are in it.
+ */
+function satellitesInView(constellation, crossing, observer, minElevation, seconds) {
+  const { altitude, inclination, planes, perPlane } = constellation;
+  const edge = Math.cos(footprintAngle(altitude, minElevation));
+  const flown = 2 * Math.PI * seconds / circularOrbit(altitude).period;
+  const gap = 2 * Math.PI / perPlane;
+  let count = 0;
+  for (let plane = 0; plane < planes; plane++) {
+    // The observer, as seen from the plane: towards its crossing of the equator, and a quarter
+    // of a lap after it
+    const lon = observer.lon - crossing - 2 * Math.PI * plane / planes + EARTH.rotation * seconds;
+    const start = Math.cos(observer.lat) * Math.cos(lon);
+    const quarter = Math.cos(observer.lat) * Math.sin(lon) * Math.cos(inclination)
+      + Math.sin(observer.lat) * Math.sin(inclination);
+    const near = Math.hypot(start, quarter);
+    if (near < edge) continue;                // the whole plane stays too low
+    const half = Math.acos(edge / near);
+    const middle = Math.atan2(quarter, start) - flown - planeLead(constellation, plane);
+    count += Math.floor((middle + half) / gap) - Math.ceil((middle - half) / gap) + 1;
+  }
+  return count;
+}
+
+/** The longest time, in s, with no satellite in view between 0 and `seconds`, looking once a minute. */
+function longestGap(constellation, crossing, observer, minElevation, seconds) {
+  let longest = 0, gap = 0;
+  for (let time = 0; time < seconds; time += 60) {
+    gap = satellitesInView(constellation, crossing, observer, minElevation, time) ? 0 : gap + 60;
+    longest = Math.max(longest, gap);
+  }
+  return longest;
+}
+
+/**
+ * How many footprints with the radius `angle` cover each place, as a map of 360 x 180 squares of
+ * one degree: row by row from the north, each row from 180° W.
+ */
+function coverageMap(points, angle) {
+  const counts = new Uint16Array(360 * 180);
+  const degree = Math.PI / 180;
+  for (const { lat, lon } of points) {
+    const north = Math.max(0, Math.floor(90 - (lat + angle) / degree));
+    const south = Math.min(179, Math.ceil(90 - (lat - angle) / degree));
+    for (let row = north; row <= south; row++) {
+      const there = (89.5 - row) * degree;    // the latitude of the middle of the row
+      const turn = (Math.cos(angle) - Math.sin(lat) * Math.sin(there))
+        / Math.max(Math.cos(lat) * Math.cos(there), 1e-12);
+      if (turn >= 1) continue;                // the footprint misses this row
+      const half = turn <= -1 ? 180 : Math.acos(turn) / degree;
+      const middle = lon / degree + 179.5;    // in squares
+      const last = half === 180 ? Math.ceil(middle - half) + 359 : Math.floor(middle + half);
+      for (let column = Math.ceil(middle - half); column <= last; column++) {
+        counts[row * 360 + (column + 720) % 360]++;
+      }
+    }
+  }
+  return counts;
+}
+
+/** The share of Earth, from 0 to 1, that coverageMap() shows inside at least one footprint. */
+function coveredShare(counts) {
+  let covered = 0, all = 0;
+  for (let row = 0; row < 180; row++) {
+    const size = Math.cos((89.5 - row) * Math.PI / 180);      // squares are smaller near the poles
+    for (let column = 0; column < 360; column++) {
+      all += size;
+      if (counts[row * 360 + column]) covered += size;
+    }
+  }
+  return covered / all;
 }
