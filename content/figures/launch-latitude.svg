@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 252">
+  <title>Earth from the side, with two orbit planes seen edge-on, so that they look like straight lines through the centre of Earth. The plane tilted by 28.5° passes above a launch site at 28.5° north. The plane tilted by 10° passes far south of it.</title>
+  <circle cx="165" cy="130" r="92" fill="var(--sim-earth)"/>
+  <path d="M59 130H271" stroke="var(--sim-grid)" stroke-width="2"/>
+  <path d="M27.1 154.3L312.7 104.0" stroke="var(--sim-muted)" stroke-width="1.5" stroke-dasharray="4 5"/>
+  <path d="M42.0 196.8L296.8 58.4" stroke="var(--sim-orbit)" stroke-width="2"/>
+  <path d="M211 130A46 46 0 0 0 205.4 108.1" fill="none" stroke="var(--sim-ink)" stroke-width="1.5"/>
+  <circle cx="165" cy="130" r="3.5" fill="var(--sim-ink)"/>
+  <circle cx="245.9" cy="86.1" r="6" fill="var(--sim-observer)"/>
+  <g fill="var(--sim-ink)">
+    <text x="157" y="120" text-anchor="end">centre of Earth</text>
+    <text x="165" y="24" text-anchor="middle">North Pole</text>
+    <path d="M165 30V38" stroke="var(--sim-grid)" stroke-width="1.5"/>
+    <text x="277" y="135" fill="var(--sim-muted)">equator</text>
+    <text x="352" y="38" text-anchor="end">28.5°: possible</text>
+    <text x="352" y="96" text-anchor="end" fill="var(--sim-muted)">10°: impossible</text>
+    <text x="185" y="152">28.5°</text>
+    <text x="352" y="222" text-anchor="end" fill="var(--sim-observer)">launch site,</text>
+    <text x="352" y="240" text-anchor="end" fill="var(--sim-observer)">28.5° north</text>
+    <path d="M300 208L249.9 94.1" stroke="var(--sim-observer)" stroke-width="1"/>
+  </g>
+</svg>

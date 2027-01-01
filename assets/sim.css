@@ -9,6 +9,10 @@ body { padding: 1rem; background: var(--sim-space); color: var(--sim-ink); }
 h1 { margin: 0 0 0.75rem; font-size: 1.125rem; line-height: 1.3; }
 canvas { display: block; width: 100%; }
 
+/* Two pictures side by side, or one above the other on a phone */
+.sim-split { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 1rem; align-items: center; }
+@media (max-width: 40rem) { .sim-split { grid-template-columns: minmax(0, 1fr); } }
+
 .sim-controls {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
   gap: 0.75rem 1.5rem; align-items: end; margin-top: 1rem;
@@ -26,6 +30,7 @@ button, select {
   border: 1px solid var(--sim-grid); border-radius: 0.375rem;
 }
 button { cursor: pointer; }
+.sim-controls select { flex-basis: 100%; }
 .sim-pause { justify-self: start; min-width: 6rem; }
 
 /* Room for the longest text, so that the page below doesn't jump when the text changes. */
@@ -41,3 +46,11 @@ button { cursor: pointer; }
 .sim-readouts dt { font-size: 0.875rem; color: var(--sim-muted); }
 .sim-readouts dd { margin: 0; font-size: 1.125rem; font-variant-numeric: tabular-nums; }
 .sim-note { margin: 0.5rem 0 0; font-size: 0.875rem; color: var(--sim-muted); }
+
+/* <li><i style="border-top: 3px solid var(--sim-orbit)"></i> orbit</li> */
+.sim-legend {
+  display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0.75rem 0 0; padding: 0;
+  list-style: none; font-size: 0.875rem; color: var(--sim-muted);
+}
+.sim-legend li { display: flex; align-items: center; gap: 0.5rem; }
+.sim-legend i { width: 1.75rem; }

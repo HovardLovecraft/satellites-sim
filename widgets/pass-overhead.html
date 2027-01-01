@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A pass over your head</title>
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/theme.css">
+<link rel="stylesheet" href="../assets/sim.css">
+<script src="../assets/motion.js"></script>
+</head>
+<body data-autoplay>
+<h1>A pass over your head</h1>
+<div class="sim-split">
+  <canvas id="sky" style="aspect-ratio: 1; max-height: 24rem" role="img" aria-label="Sky plot: the whole sky as a disc, with the horizon as its edge and the zenith in the middle. North is up and east is on the right. The path of the satellite crosses it from rise to set."></canvas>
+  <div>
+    <canvas id="chart" style="height: 11rem" role="img" aria-label="The elevation of the satellite during the same pass, minute by minute."></canvas>
+    <canvas id="map" style="aspect-ratio: 2; width: min(100%, 26rem); margin-top: 0.75rem" role="img" aria-label="A map of the world with the ground track of this lap, the footprint and the observer."></canvas>
+  </div>
+</div>
+<div class="sim-controls">
+  <label>Track moved by <output id="moved-value"></output>
+    <input id="moved" type="range" min="-180" max="180" step="0.1" value="-5"></label>
+  <label>Altitude <output id="altitude-value"></output>
+    <input id="altitude" type="range" min="200" max="2000" step="10" value="420"></label>
+  <label>Observer <select id="observer"></select></label>
+  <button id="later" type="button">One lap later</button>
+  <button id="back" type="button">Track back to 0°</button>
+</div>
+<dl class="sim-readouts">
+  <div><dt>Highest elevation</dt><dd id="highest"></dd></div>
+  <div><dt>Above the horizon</dt><dd id="duration"></dd></div>
+  <div><dt>Above 10°</dt><dd id="useful"></dd></div>
+  <div><dt>Rises in the</dt><dd id="rise"></dd></div>
+  <div><dt>Sets in the</dt><dd id="set"></dd></div>
+  <div><dt>Distance now</dt><dd id="distance"></dd></div>
+</dl>
+<p id="explain"></p>
+<p class="sim-note">The inclination is 51.6°, as for the ISS. One second here is 30 seconds of the pass, and the small dots are one minute apart. The map shows the whole lap.</p>
+<script src="../assets/js/sim.js"></script>
+<script src="../assets/js/orbit.js"></script>
+<script src="../assets/js/coast.js"></script>
+<script src="../assets/js/map.js"></script>
+<script>
+  const INCLINATION = radians(51.6);
+  const RATE = 30;                            // seconds of the pass per second on the screen
+  const STEP = 2;                             // s between the points of the path
+  const MARGIN = 60;                          // s shown before the rise and after the set
+  const byId = (id) => document.getElementById(id);
+  const moved = byId("moved"), altitudeSlider = byId("altitude");
+
+  let altitude, orbit, crossing, observer = CITIES[0];
+  let pass;                                   // from findPasses(), or null
+  let lap, path, start, end, time = 0;        // path: [{ time, azimuth, elevation, distance }]
+
+  const below = (t) => subsatellitePoint(altitude, INCLINATION, crossing, t);
+  const sky = (t) => ({ time: t, ...look(observer, below(t), altitude) });
+
+  // Where the satellite must cross the equator to fly straight over the observer, or, if the
+  // observer is too far north or south for that, as close as it gets
+  function crossingForOverhead() {
+    const reach = Math.sin(observer.lat) / Math.sin(INCLINATION);
+    const travelled = Math.asin(Math.max(-1, Math.min(1, reach)));
+    const east = Math.atan2(Math.cos(INCLINATION) * Math.sin(travelled), Math.cos(travelled));
+    return observer.lon - east + EARTH.rotation * travelled / (2 * Math.PI) * orbit.period;
+  }
+
+  function update() {
+    altitude = Number(altitudeSlider.value);
+    orbit = circularOrbit(altitude);
+    crossing = crossingForOverhead() + radians(Number(moved.value));
+    // One lap with the point nearest to the observer's pole in the middle
+    const middle = Math.sign(observer.lat || 1) * orbit.period / 4;
+    lap = [middle - orbit.period / 2, middle + orbit.period / 2];
+    const passes = findPasses(altitude, INCLINATION, crossing, observer, ...lap);
+    pass = passes.sort((a, b) => b.highest - a.highest)[0] ?? null;
+    start = pass ? pass.rise - MARGIN : lap[0];
+    end = pass ? pass.set + MARGIN : lap[1];
+    time = pass ? pass.rise : start;
+    path = [];
+    if (pass) for (let t = pass.rise; t < pass.set; t += STEP) path.push(sky(t));
+    if (pass) path.push(sky(pass.set));
+
+    const degreesMoved = Number(moved.value);
+    showValue(moved, `${Math.abs(degreesMoved).toFixed(1)}°${degreesMoved < 0 ? " west" : degreesMoved > 0 ? " east" : ""}`);
+    showValue(altitudeSlider, formatKm(altitude));
+    const minutes = (seconds) => `${(seconds / 60).toFixed(1)} min`;
+    const direction = ({ azimuth }) => `${compassName(azimuth)}, ${formatDegrees(azimuth, 0)}`;
+    byId("highest").textContent = pass ? formatDegrees(pass.highest, 0) : "–";
+    byId("duration").textContent = pass ? minutes(pass.set - pass.rise) : "0 min";
+    byId("useful").textContent = pass ? minutes(path.filter((p) => p.elevation > radians(10)).length * STEP) : "0 min";
+    byId("rise").textContent = pass ? direction(path[0]) : "–";
+    byId("set").textContent = pass ? direction(path.at(-1)) : "–";
+    byId("explain").textContent = describe();
+    Motion.redraw();
+  }
+
+  function describe() {
+    const { name } = observer;
+    if (!pass) return `On this lap the footprint misses ${name}, so the satellite stays below the horizon all the time. Try one lap later, or move the track.`;
+    const under = below(pass.best);
+    const away = EARTH.radius * Math.acos(Math.min(1, Math.sin(observer.lat) * Math.sin(under.lat)
+      + Math.cos(observer.lat) * Math.cos(under.lat) * Math.cos(under.lon - observer.lon)));
+    const top = degrees(pass.highest);
+    const distance = away < 5 ? `The ground track goes straight over ${name}`
+      : `The ground track comes within ${formatKm(Math.round(away / 10) * 10)} of ${name}`;
+    if (top < 10) return `${distance}. The satellite barely climbs above the horizon, and houses, trees or hills may hide it.`;
+    if (top < 45) return `${distance}. That is enough to keep the satellite in the lower half of the sky: it never climbs above ${formatDegrees(pass.highest, 0)}.`;
+    return `${distance}, so the satellite crosses high above it. Look at the elevation curve: it climbs slowly at first, and races through the upper half of the sky.`;
+  }
+
+  function draw(dt) {
+    time += dt * RATE * (pass ? 1 : 8);       // a lap without a pass goes by faster
+    if (time > end) time = start;
+    const now = sky(time);
+    byId("distance").textContent = formatKm(Math.round(now.distance / 10) * 10);
+    drawSky(now);
+    drawChart(now);
+    drawMapView();
+  }
+
+  function drawSky(now) {
+    const { ctx, width, height } = fitCanvas(byId("sky"));
+    const cx = width / 2, cy = height / 2, radius = Math.min(width, height) / 2 - 24;
+    const at = ({ azimuth, elevation }) => {
+      const r = radius * (1 - elevation / (Math.PI / 2));
+      return [cx + r * Math.sin(azimuth), cy - r * Math.cos(azimuth)];
+    };
+    traceCircle(ctx, cx, cy, radius);
+    ctx.fillStyle = simColor("panel");
+    ctx.fill();
+    applyStroke(ctx, { color: "muted", width: 1.5 });
+    for (const elevation of [30, 60]) {
+      traceCircle(ctx, cx, cy, radius * (1 - elevation / 90));
+      applyStroke(ctx, { color: "grid", width: 1 });
+    }
+    ctx.beginPath();
+    ctx.moveTo(cx - radius, cy);
+    ctx.lineTo(cx + radius, cy);
+    ctx.moveTo(cx, cy - radius);
+    ctx.lineTo(cx, cy + radius);
+    applyStroke(ctx, { color: "grid", width: 1 });
+    for (const [text, x, y] of [["N", 0, -1], ["E", 1, 0], ["S", 0, 1], ["W", -1, 0]]) {
+      drawLabel(ctx, text, cx + x * (radius + 13), cy + y * (radius + 13) + 5, { align: "center" });
+    }
+    if (!pass) {
+      drawLabel(ctx, "below the horizon", cx, cy + 5, { align: "center" });
+      return;
+    }
+    ctx.beginPath();
+    for (const p of path) ctx.lineTo(...at(p));
+    applyStroke(ctx, { color: "satellite", width: 2.5 });
+    ctx.fillStyle = simColor("satellite");
+    for (let i = 0; i < path.length; i += 60 / STEP) {
+      traceCircle(ctx, ...at(path[i]), 3);
+      ctx.fill();
+    }
+    for (const elevation of [30, 60]) {
+      const [x, y] = at({ azimuth: Math.PI, elevation: radians(elevation) });
+      drawLabel(ctx, `${elevation}°`, x + 4, y - 4, { color: simColor("muted") });
+    }
+    // "rise" and "set" just inside the edge of the disc
+    for (const [text, p] of [["rise", path[0]], ["set", path.at(-1)]]) {
+      const [x, y] = at({ azimuth: p.azimuth, elevation: radians(12) });
+      const [bx, by] = at(path[Math.round(path.length * (text === "rise" ? 0.1 : 0.9))] ?? p);
+      const side = Math.sign((x - cx) * (by - cy) - (y - cy) * (bx - cx)) || 1;   // away from the path
+      const push = 16;
+      const length = Math.hypot(x - cx, y - cy);
+      drawLabel(ctx, text, x + side * push * (y - cy) / length, y - side * push * (x - cx) / length + 5, { align: "center" });
+    }
+    if (now.elevation >= 0) drawDot(ctx, ...at(now), "satellite", 7);
+  }
+
+  function drawChart(now) {
+    const { ctx, width, height } = fitCanvas(byId("chart"));
+    const left = 34, right = width - 8, top = 10, bottom = height - 24;
+    const first = pass ? pass.rise : start;
+    const x = (t) => left + (t - start) / (end - start) * (right - left);
+    const y = (elevation) => bottom - elevation / (Math.PI / 2) * (bottom - top);
+    ctx.beginPath();
+    for (const elevation of [0, 30, 60, 90]) {
+      ctx.moveTo(left, y(radians(elevation)));
+      ctx.lineTo(right, y(radians(elevation)));
+    }
+    applyStroke(ctx, { color: "grid", width: 1 });
+    for (const elevation of [0, 30, 60, 90]) {
+      drawLabel(ctx, `${elevation}°`, left - 5, y(radians(elevation)) + 5, { align: "right", color: simColor("muted") });
+    }
+    if (!pass) {
+      drawLabel(ctx, "elevation: below 0° on the whole lap", (left + right) / 2, (top + bottom) / 2, { align: "center" });
+      return;
+    }
+    ctx.beginPath();
+    ctx.moveTo(left, y(radians(10)));
+    ctx.lineTo(right, y(radians(10)));
+    applyStroke(ctx, { color: "muted", width: 1, dash: [4, 4] });
+    ctx.beginPath();
+    for (const p of path) ctx.lineTo(x(p.time), y(p.elevation));
+    applyStroke(ctx, { color: "satellite", width: 2.5 });
+    const every = end - start > 1500 ? 5 : 2; // minutes between the labels
+    for (let minute = 0; first + minute * 60 <= pass.set; minute++) {
+      const t = first + minute * 60;
+      traceCircle(ctx, x(t), y(sky(t).elevation), 3);
+      ctx.fillStyle = simColor("satellite");
+      ctx.fill();
+      if (minute % every === 0) drawLabel(ctx, minute ? String(minute) : "0 min", x(t), height - 6, { align: "center", color: simColor("muted") });
+    }
+    drawLabel(ctx, "elevation", left + 6, top + 14);
+    drawLabel(ctx, "10°", right, y(radians(10)) - 5, { align: "right", color: simColor("muted") });
+    if (now.elevation >= 0) drawDot(ctx, x(now.time), y(now.elevation), "satellite", 7);
+  }
+
+  function drawMapView() {
+    const { ctx, width } = fitCanvas(byId("map"));
+    const map = drawMap(ctx, 0, 0, width);
+    const track = (from, to) => Array.from({ length: 161 }, (_, i) => below(from + (to - from) * i / 160));
+    const here = below(time);
+    const footprint = circleAround(here, footprintAngle(altitude));
+    map.fill(footprint, "footprint");
+    map.trace(footprint, { color: "footprint", width: 2 });
+    map.trace(track(...lap), { color: "satellite", width: 1.25 });
+    if (pass) map.trace(track(pass.rise, pass.set), { color: "satellite", width: 3.5 });
+    const [x, y] = map.at(observer);
+    drawDot(ctx, x, y, "observer", 5);
+    drawDot(ctx, ...map.at(here), "satellite", 6);
+    drawLabel(ctx, observer.name, x, y + 21, { align: "center" });
+  }
+
+  function moveTo(degreesMoved) {
+    moved.value = degrees(wrapAngle(radians(degreesMoved)));
+    update();
+  }
+  moved.addEventListener("input", update);
+  altitudeSlider.addEventListener("input", update);
+  citySelect(byId("observer"), (city) => { observer = city; update(); });
+  byId("later").addEventListener("click", () => moveTo(Number(moved.value) - degrees(trackShift(altitude))));
+  byId("back").addEventListener("click", () => moveTo(0));
+  update();
+  Motion.loop(draw);
+</script>
+</body>
+</html>

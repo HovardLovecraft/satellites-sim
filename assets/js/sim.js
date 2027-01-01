@@ -62,6 +62,22 @@ function drawLabel(ctx, text, x, y, { color = simColor("ink"), align = "left" } 
   ctx.fillText(text, inside, y);
 }
 
+// Show the value of a slider with its unit, on the page and to screen readers. The <output> of
+// <input id="altitude"> has the id "altitude-value".
+function showValue(slider, text) {
+  document.getElementById(`${slider.id}-value`).textContent = text;
+  slider.setAttribute("aria-valuetext", text);
+}
+
+// The altitude slider for all kinds of orbits, from 200 to 36,000 km, runs from 0 to 1000. It is
+// logarithmic: 200 to 2,000 km takes as much room as 2,000 to 20,000 km.
+function sliderToAltitude(position) {
+  const km = 200 * 180 ** (position / 1000);
+  const step = km < 2000 ? 10 : 100;
+  return Math.round(km / step) * step;
+}
+const altitudeToSlider = (km) => 1000 * Math.log(km / 200) / Math.log(180);
+
 function formatKm(km) {
   const step = km < 100000 ? 1 : 1000;
   return `${(Math.round(km / step) * step).toLocaleString("en-US")} km`;
