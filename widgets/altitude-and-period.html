@@ -33,7 +33,6 @@
 <script src="../assets/js/sim.js"></script>
 <script src="../assets/js/orbit.js"></script>
 <script>
-  const LOW = 200, HIGH = 36000;              // km, the ends of the slider
   const RATE = 1200;                          // seconds in space per second on the screen
   const TRAIL = 600;                          // s
   const ISS = circularOrbit(420);
@@ -41,14 +40,6 @@
   const canvas = document.getElementById("view");
   const slider = document.getElementById("altitude");
   let altitude, orbit, time = 0, scale = null;
-
-  // The slider is logarithmic: 200 to 2,000 km takes as much room as 2,000 to 20,000 km.
-  function sliderToAltitude(position) {
-    const km = LOW * (HIGH / LOW) ** (position / 1000);
-    const step = km < 2000 ? 10 : 100;
-    return Math.round(km / step) * step;
-  }
-  const altitudeToSlider = (km) => 1000 * Math.log(km / LOW) / Math.log(HIGH / LOW);
 
   function draw(dt) {
     time += dt * RATE;
