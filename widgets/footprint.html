@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The footprint of a satellite</title>
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/theme.css">
+<link rel="stylesheet" href="../assets/sim.css">
+<script src="../assets/motion.js"></script>
+</head>
+<body>
+<h1>The footprint of a satellite</h1>
+<div class="sim-split">
+  <canvas id="side" style="height: 20rem" role="img" aria-label="Earth from the side, to scale, with a satellite above it. Two lines run from the satellite to the edges of its footprint."></canvas>
+  <canvas id="map" style="aspect-ratio: 2" role="img" aria-label="The same footprint on a map of the world."></canvas>
+</div>
+<div class="sim-controls">
+  <label>Altitude <output id="altitude-value"></output>
+    <input id="altitude" type="range" min="0" max="1000" step="1"></label>
+  <label>Minimum elevation <output id="elevation-value"></output>
+    <input id="elevation" type="range" min="0" max="30" step="1" value="0"></label>
+  <label>The satellite is above <select id="observer"></select></label>
+</div>
+<div class="sim-presets" role="group" aria-label="Altitudes of real satellites">
+  <button type="button" data-altitude="420">ISS</button>
+  <button type="button" data-altitude="550">Starlink</button>
+  <button type="button" data-altitude="20200">GPS</button>
+  <button type="button" data-altitude="35786">Geostationary</button>
+</div>
+<dl class="sim-readouts">
+  <div><dt>Footprint, across</dt><dd id="across"></dd></div>
+  <div><dt>Share of Earth's surface</dt><dd id="share"></dd></div>
+  <div><dt>Distance from its centre</dt><dd id="straight"></dd></div>
+  <div><dt>Distance from its edge</dt><dd id="edge"></dd></div>
+</dl>
+<p id="explain"></p>
+<p class="sim-note">The side view is to scale and zooms to fit. A footprint is a circle on the ground; a flat map stretches it, the more the closer it is to a pole.</p>
+<script src="../assets/js/sim.js"></script>
+<script src="../assets/js/orbit.js"></script>
+<script src="../assets/js/coast.js"></script>
+<script src="../assets/js/map.js"></script>
+<script>
+  const byId = (id) => document.getElementById(id);
+  const altitudeSlider = byId("altitude"), elevationSlider = byId("elevation");
+  let altitude = 420, minElevation, city = CITIES[0];
+  let whole, useful;                          // radius of the footprint, down to the horizon and
+                                              // down to the minimum elevation: angles, radians
+
+  function update() {
+    minElevation = radians(Number(elevationSlider.value));
+    whole = footprintAngle(altitude);
+    useful = footprintAngle(altitude, minElevation);
+    showValue(altitudeSlider, formatKm(altitude));
+    showValue(elevationSlider, formatDegrees(minElevation, 0));
+    byId("across").textContent = formatKm(2 * useful * EARTH.radius);
+    byId("share").textContent = `${share(useful).toFixed(1)}%`;
+    byId("straight").textContent = formatKm(altitude);
+    byId("edge").textContent = formatKm(look({ lat: 0, lon: 0 }, { lat: 0, lon: useful }, altitude).distance);
+    byId("explain").textContent = describe();
+    Motion.redraw();
+  }
+
+  const share = (angle) => 50 * (1 - Math.cos(angle));      // % of the surface of a ball
+
+  function describe() {
+    const reach = (angle) => formatKm(angle * EARTH.radius);
+    const equator = altitude === 35786 && Math.abs(city.lat) > radians(1)
+      ? " (A geostationary satellite can only be above the equator: choose Quito to see its real footprint.)" : "";
+    if (!minElevation) {
+      return `From an altitude of ${formatKm(altitude)} the satellite is above the horizon for everybody within ${reach(whole)} of the subsatellite point.${equator}`;
+    }
+    return `Within ${reach(useful)} the satellite is at least ${formatDegrees(minElevation, 0)} above the horizon. ` +
+      `Down to the horizon it would be ${reach(whole)}, so this costs ${(100 - 100 * share(useful) / share(whole)).toFixed(0)}% of the area.${equator}`;
+  }
+
+  function drawSide() {
+    const { ctx, width, height } = fitCanvas(byId("side"));
+    const radius = EARTH.radius + altitude;
+    const lowest = EARTH.radius * Math.cos(whole);
+    const bottom = lowest - 0.35 * (radius - lowest);
+    const scale = Math.min((width - 24) / (2.2 * EARTH.radius * Math.sin(whole)), (height - 56) / (radius - bottom));
+    const cx = width / 2;
+    const cy = (height + 20) / 2 + (radius + bottom) / 2 * scale;     // the centre of Earth
+    const at = (angle, r = EARTH.radius) => [cx + r * scale * Math.sin(angle), cy - r * scale * Math.cos(angle)];
+    const arc = (angle, style) => {
+      ctx.beginPath();
+      ctx.arc(cx, cy, EARTH.radius * scale, -Math.PI / 2 - angle, -Math.PI / 2 + angle);
+      applyStroke(ctx, style);
+    };
+    const satellite = at(0, radius);
+
+    traceCircle(ctx, cx, cy, EARTH.radius * scale);
+    ctx.fillStyle = simColor("earth");
+    ctx.fill();
+    if (minElevation) arc(whole, { color: "footprint", width: 1.5, dash: [3, 4] });
+    arc(useful, { color: "footprint", width: 5 });
+    ctx.beginPath();
+    ctx.moveTo(...satellite);
+    ctx.lineTo(...at(0));
+    applyStroke(ctx, { color: "muted", width: 1.25, dash: [4, 4] });
+
+    for (const side of [-1, 1]) {
+      const [x, y] = at(side * useful);
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(...satellite);
+      applyStroke(ctx, { color: "observer", width: 1.75 });
+      if (minElevation) {                     // the horizon of this observer, and the angle above it
+        const length = Math.min(0.55 * Math.hypot(satellite[0] - x, satellite[1] - y), EARTH.radius * scale);
+        const [dx, dy] = [-side * Math.cos(useful), -Math.sin(useful)];
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + dx * length, y + dy * length);
+        applyStroke(ctx, { color: "muted", width: 1.25, dash: [4, 4] });
+      }
+      drawDot(ctx, x, y, "observer", 5);
+      if (minElevation) {
+        drawLabel(ctx, formatDegrees(minElevation, 0), x - side * 4, y - 12, { align: side < 0 ? "right" : "left" });
+      }
+    }
+    drawDot(ctx, ...satellite, "satellite", 7);
+    drawLabel(ctx, `${formatKm(altitude)} up`, satellite[0], satellite[1] - 14, { align: "center" });
+    const roomy = EARTH.radius * scale > 60;  // else the name goes below Earth
+    drawLabel(ctx, "footprint", cx, roomy ? at(0)[1] + 22 : cy + EARTH.radius * scale + 18, { align: "center", color: simColor("footprint") });
+  }
+
+  function drawMapView() {
+    const { ctx, width } = fitCanvas(byId("map"));
+    const map = drawMap(ctx, 0, 0, width);
+    if (minElevation) map.trace(circleAround(city, whole), { color: "footprint", width: 1.5, dash: [3, 4] });
+    const footprint = circleAround(city, useful);
+    map.fill(footprint, "footprint");
+    map.trace(footprint, { color: "footprint", width: 2.5 });
+    const [x, y] = map.at(city);
+    drawDot(ctx, x, y, "satellite", 6);
+    drawLabel(ctx, city.name, x, y + 21, { align: "center" });
+  }
+
+  altitudeSlider.addEventListener("input", () => {
+    altitude = sliderToAltitude(Number(altitudeSlider.value));
+    update();
+  });
+  elevationSlider.addEventListener("input", update);
+  citySelect(byId("observer"), (chosen) => { city = chosen; update(); });
+  for (const button of document.querySelectorAll("[data-altitude]")) {
+    button.addEventListener("click", () => {
+      altitude = Number(button.dataset.altitude);
+      altitudeSlider.value = altitudeToSlider(altitude);
+      update();
+    });
+  }
+  altitudeSlider.value = altitudeToSlider(altitude);
+  update();
+  Motion.loop(() => { drawSide(); drawMapView(); });
+</script>
+</body>
+</html>

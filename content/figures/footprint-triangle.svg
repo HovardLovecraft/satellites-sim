@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 272">
+  <title>A right triangle: the centre of Earth, the satellite, and the edge of the footprint, where the line of sight touches the ground. The angle at the centre of Earth, theta, is the radius of the footprint.</title>
+  <path d="M10 262A150 150 0 0 1 310 262z" fill="var(--sim-earth)"/>
+  <path d="M160 112A150 150 0 0 1 256.4 147.1" fill="none" stroke="var(--sim-footprint)" stroke-width="5"/>
+  <path d="M160 262V66.2L256.4 147.1z" fill="none" stroke="var(--sim-ink)" stroke-width="2"/>
+  <path d="M248.7 156.3L239.5 148.6L247.2 139.4" fill="none" stroke="var(--sim-ink)" stroke-width="1.5"/>
+  <path d="M160 222A40 40 0 0 1 185.7 231.4" fill="none" stroke="var(--sim-signal)" stroke-width="2.5"/>
+  <circle cx="160" cy="66.2" r="7" fill="var(--sim-satellite)"/>
+  <circle cx="256.4" cy="147.1" r="6" fill="var(--sim-observer)"/>
+  <g fill="var(--sim-ink)">
+    <text x="146" y="71.2" text-anchor="end">satellite</text>
+    <text x="150" y="192" text-anchor="end">radius of Earth</text>
+    <text x="150" y="210" text-anchor="end">+ altitude</text>
+    <text x="228" y="210">radius of Earth</text>
+    <text x="266.4" y="141.1">edge of the</text><text x="266.4" y="159.1">footprint</text>
+    <text x="169" y="212" fill="var(--sim-signal)">θ</text>
+  </g>
+</svg>

@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>An orbit on the globe and on the map</title>
+<link rel="icon" href="../assets/icon.svg">
+<link rel="stylesheet" href="../assets/theme.css">
+<link rel="stylesheet" href="../assets/sim.css">
+<script src="../assets/motion.js"></script>
+</head>
+<body data-autoplay>
+<h1>An orbit on the globe and on the map</h1>
+<div class="sim-split">
+  <canvas id="globe" style="aspect-ratio: 1; max-height: 24rem; touch-action: pan-y; cursor: grab" role="img" aria-label="Earth turning inside the orbit of a satellite, to scale. The satellite draws its ground track on the surface."></canvas>
+  <canvas id="map" style="aspect-ratio: 2" role="img" aria-label="A map of the world with the same ground track, which looks like a wave. Each lap lies west of the one before."></canvas>
+</div>
+<ul class="sim-legend">
+  <li><i style="border-top: 2px solid var(--sim-orbit)"></i> orbit</li>
+  <li><i style="border-top: 4px solid var(--sim-satellite)"></i> ground track, this lap</li>
+  <li><i style="border-top: 1px solid var(--sim-satellite)"></i> earlier laps</li>
+  <li><i style="border-top: 2px dotted var(--sim-satellite)"></i> next lap</li>
+  <li><i style="border-top: 2px solid var(--sim-footprint)"></i> footprint</li>
+</ul>
+<div class="sim-controls">
+  <label>Altitude <output id="altitude-value"></output>
+    <input id="altitude" type="range" min="200" max="2000" step="10" value="420"></label>
+  <label>Inclination <output id="inclination-value"></output>
+    <input id="inclination" type="range" min="0" max="180" step="0.1" value="51.6"></label>
+  <label>Laps shown <output id="laps-value"></output>
+    <input id="laps" type="range" min="1" max="16" step="1" value="3"></label>
+  <label>Minimum elevation <output id="elevation-value"></output>
+    <input id="elevation" type="range" min="0" max="30" step="1" value="0"></label>
+  <label>Observer <select id="observer"></select></label>
+  <button id="camera" type="button"></button>
+</div>
+<div class="sim-presets" role="group" aria-label="Example orbits">
+  <button type="button" data-orbit="420 51.6">ISS</button>
+  <button type="button" data-orbit="550 53">Starlink, 53°</button>
+  <button type="button" data-orbit="600 97.8">Near-polar</button>
+  <button type="button" data-orbit="550 0">Equatorial</button>
+</div>
+<dl class="sim-readouts">
+  <div><dt>One lap (period)</dt><dd id="period"></dd></div>
+  <div><dt>Shift per lap</dt><dd id="shift"></dd></div>
+  <div><dt>Highest latitude</dt><dd id="highest"></dd></div>
+  <div><dt>Footprint, across</dt><dd id="footprint"></dd></div>
+  <div><dt id="sky-label"></dt><dd id="sky"></dd></div>
+</dl>
+<p id="explain"></p>
+<p class="sim-note">One second here is 3 minutes in space. Drag the globe to look at it from another side.</p>
+<script src="../assets/js/sim.js"></script>
+<script src="../assets/js/orbit.js"></script>
+<script src="../assets/js/coast.js"></script>
+<script src="../assets/js/map.js"></script>
+<script>
+  const RATE = 180;                           // seconds in space per second on the screen
+  const POINTS = 240;                         // on one lap
+  const byId = (id) => document.getElementById(id);
+  const globeCanvas = byId("globe"), mapCanvas = byId("map");
+  const sliders = ["altitude", "inclination", "laps", "elevation"].map(byId);
+
+  let altitude, inclination, orbit, laps, minElevation, observer = CITIES[0];
+  let travelled = 0;                          // radians flown since the first equator crossing
+  let turned = 0;                             // how far Earth has turned, relative to the stars
+  let withEarth = false;                      // is the camera turning together with Earth?
+  const camera = { around: radians(50), above: radians(24) };
+
+  // Start above the equator, with Earth turned so that the first lap comes to the observer.
+  function restart() {
+    const reach = Math.sin(observer.lat) / Math.max(Math.sin(inclination), 1e-9);
+    let hit = Math.asin(Math.max(-1, Math.min(1, reach)));
+    if (hit < 0) hit += 2 * Math.PI;
+    const east = Math.atan2(Math.cos(inclination) * Math.sin(hit), Math.cos(hit));
+    travelled = 0;
+    turned = east - observer.lon - EARTH.rotation * hit / (2 * Math.PI) * orbit.period;
+  }
+
+  function update() {
+    altitude = Number(byId("altitude").value);
+    inclination = radians(Number(byId("inclination").value));
+    laps = Number(byId("laps").value);
+    minElevation = radians(Number(byId("elevation").value));
+    orbit = circularOrbit(altitude);
+    const shift = formatDegrees(trackShift(altitude));
+    const highest = Math.min(inclination, Math.PI - inclination);
+    showValue(byId("altitude"), formatKm(altitude));
+    showValue(byId("inclination"), formatDegrees(inclination));
+    showValue(byId("laps"), String(laps));
+    showValue(byId("elevation"), formatDegrees(minElevation, 0));
+    byId("camera").textContent = withEarth ? "Camera: stay fixed in space" : "Camera: turn with Earth";
+    byId("period").textContent = formatDuration(orbit.period);
+    byId("shift").textContent = `${shift} west`;
+    byId("highest").textContent = highest < 0.001 ? "0°" : `${formatDegrees(highest)} N and S`;
+    byId("footprint").textContent = formatKm(2 * footprintAngle(altitude, minElevation) * EARTH.radius);
+    byId("sky-label").textContent = `Seen from ${observer.name} now`;
+    byId("explain").textContent = describe(shift, highest);
+    Motion.redraw();
+  }
+
+  function describe(shift, highest) {
+    const turn = `One lap takes ${formatDuration(orbit.period)}. In that time Earth turns ${shift} to the east`;
+    const drift = withEarth
+      ? `${turn}. The camera turns with it, so you see the orbit creep west instead.`
+      : `${turn}, so each lap lands ${shift} farther west.`;
+    if (highest < radians(1)) return `${drift} This orbit lies above the equator, so its ground track is a straight line along it.`;
+    const backwards = inclination > Math.PI / 2 ? " More than 90° means that the satellite flies westward, against the turn of Earth." : "";
+    return `${drift} The track reaches ${formatDegrees(highest)} north and south, and no farther.${backwards}`;
+  }
+
+  function draw(dt) {
+    const seconds = dt * RATE;
+    travelled += 2 * Math.PI * seconds / orbit.period;
+    turned += EARTH.rotation * seconds;
+
+    // The same state, as subsatellitePoint() wants it
+    const time = travelled / (2 * Math.PI) * orbit.period;
+    const crossing = EARTH.rotation * time - turned;
+    const below = (t) => subsatellitePoint(altitude, inclination, crossing, t);
+    function track(from, to) {                // in laps, counted from now
+      const count = Math.max(1, Math.round((to - from) * POINTS));
+      return Array.from({ length: count + 1 }, (_, i) => below(time + (from + (to - from) * i / count) * orbit.period));
+    }
+    const here = below(time);
+    const footprint = circleAround(here, footprintAngle(altitude, minElevation));
+    const { elevation } = look(observer, here, altitude);
+    const seen = elevation >= minElevation;
+    const lines = [
+      [track(-1, 0), { color: "satellite", width: 3 }],
+      [track(0, 1), { color: "satellite", width: 1.5, dash: [1.5, 5] }],
+      [footprint, { color: "footprint", width: 2 }],
+    ];
+    if (laps > 1) lines.unshift([track(-laps, -1), { color: "satellite", width: 1.25, alpha: 0.6 }]);
+    byId("sky").textContent = elevation < 0 ? "below the horizon" : `${formatDegrees(elevation, 0)} up`;
+
+    drawMapView(lines, footprint, here, below, time);
+    drawGlobeView(lines, footprint, seen);
+  }
+
+  function drawMapView(lines, footprint, here, below, time) {
+    const { ctx, width } = fitCanvas(mapCanvas);
+    const map = drawMap(ctx, 0, 0, width);
+    map.fill(footprint, "footprint");
+    for (const [places, style] of lines) map.trace(places, style);
+
+    // How far this lap has moved from the one before, at the equator
+    const lap = Math.floor(time / orbit.period) * orbit.period;
+    const [now, y] = map.at(below(lap)), [before] = map.at(below(lap - orbit.period));
+    if (Math.sin(inclination) > 0.1 && laps > 1 && now < before) {
+      drawArrow(ctx, before, y, now - before, 0, simColor("ink"));
+      drawLabel(ctx, formatDegrees(trackShift(altitude)), (now + before) / 2, y - 9, { align: "center" });
+    }
+    const [ox, oy] = map.at(observer);
+    drawDot(ctx, ox, oy, "observer", 5);
+    drawDot(ctx, ...map.at(here), "satellite", 7);
+    drawLabel(ctx, observer.name, ox, oy + 22, { align: "center" });
+  }
+
+  function drawGlobeView(lines, footprint, seen) {
+    const { ctx, width, height } = fitCanvas(globeCanvas);
+    const scale = orbit.radius / EARTH.radius;
+    const radius = (Math.min(width, height) / 2 - 10) / Math.max(1.12, scale);
+    const view = { around: camera.around + (withEarth ? turned : 0), above: camera.above };
+    const globe = drawGlobe(ctx, width / 2, height / 2, radius, view, turned);
+    const onGround = (places) => places.map((place) => globe.ground(toVector(place)));
+
+    globe.fill(onGround(footprint), "footprint");
+    for (const [places, style] of lines) globe.trace(onGround(places), style);
+    const inSpace = (angle) => {
+      const lat = Math.asin(Math.sin(inclination) * Math.sin(angle));
+      const lon = Math.atan2(Math.cos(inclination) * Math.sin(angle), Math.cos(angle));
+      return toVector({ lat, lon }).map((v) => v * scale);
+    };
+    globe.trace(Array.from({ length: 241 }, (_, i) => inSpace(2 * Math.PI * i / 240)),
+      { color: "orbit", width: 2 }, { color: "orbit", width: 1, dash: [2, 4], alpha: 0.4 });
+
+    const satellite = globe.at(inSpace(travelled));
+    const place = globe.at(globe.ground(toVector(observer)));
+    if (!place.hidden) {
+      if (seen) {
+        ctx.beginPath();
+        ctx.moveTo(place.x, place.y);
+        ctx.lineTo(satellite.x, satellite.y);
+        applyStroke(ctx, { color: "observer", width: 2 });
+      }
+      drawDot(ctx, place.x, place.y, "observer", 5);
+    }
+    ctx.globalAlpha = satellite.hidden ? 0.35 : 1;
+    drawDot(ctx, satellite.x, satellite.y, "satellite", 7);
+    ctx.globalAlpha = 1;
+    if (!place.hidden) drawLabel(ctx, observer.name, place.x, place.y + 22, { align: "center" });
+  }
+
+  for (const slider of sliders) slider.addEventListener("input", update);
+  citySelect(byId("observer"), (city) => {
+    observer = city;
+    restart();
+    update();
+  });
+  byId("camera").addEventListener("click", () => {
+    withEarth = !withEarth;                   // keep the view of this moment, change what it follows
+    camera.around += withEarth ? -turned : turned;
+    update();
+  });
+  for (const button of document.querySelectorAll("[data-orbit]")) {
+    button.addEventListener("click", () => {
+      [byId("altitude").value, byId("inclination").value] = button.dataset.orbit.split(" ");
+      update();
+      restart();
+    });
+  }
+  globeCanvas.addEventListener("pointerdown", (event) => globeCanvas.setPointerCapture(event.pointerId));
+  globeCanvas.addEventListener("pointermove", (event) => {
+    if (!globeCanvas.hasPointerCapture(event.pointerId)) return;
+    camera.around -= event.movementX * 0.008;
+    camera.above = Math.max(-1.5, Math.min(1.5, camera.above + event.movementY * 0.008));
+    Motion.redraw();
+  });
+  update();
+  restart();
+  Motion.loop(draw);
+</script>
+</body>
+</html>

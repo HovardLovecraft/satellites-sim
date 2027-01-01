@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 306">
+  <title>You stand in the middle of a flat disc, the ground up to the horizon, with the sky as a dome above it. Azimuth runs along the horizon, clockwise from north, to the point below the satellite. Elevation runs from that point up to the satellite.</title>
+  <defs>
+    <marker id="azimuth-and-elevation-signal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--sim-signal)"/></marker>
+    <marker id="azimuth-and-elevation-satellite" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="var(--sim-satellite)"/></marker>
+  </defs>
+  <ellipse cx="180" cy="190" rx="140" ry="44" fill="var(--sim-panel)" stroke="var(--sim-muted)" stroke-width="1.5"/>
+  <path d="M40 190A140 140 0 0 1 320 190" fill="none" stroke="var(--sim-grid)" stroke-width="1.5"/>
+  <path d="M180 190L180.0 146.0" stroke="var(--sim-muted)" stroke-width="1.25" stroke-dasharray="4 4"/>
+  <path d="M180 190L306.9 171.4" stroke="var(--sim-muted)" stroke-width="1.25" stroke-dasharray="4 4"/>
+  <path d="M180 190L277.2 90.3" stroke="var(--sim-observer)" stroke-width="2"/>
+  <path d="M180.0 162.7L184.9 162.8L189.8 162.9L194.7 163.1L199.5 163.4L204.3 163.8L209.0 164.3L213.6 164.8L218.1 165.5L222.4 166.2L226.6 167.0L230.7 167.9L234.6 168.8L238.4 169.8L241.9 170.9L245.3 172.0L248.4 173.2L251.3 174.5L254.0 175.7L256.5 177.1L258.7 178.5" fill="none" stroke="var(--sim-signal)" stroke-width="2.5" marker-end="url(#azimuth-and-elevation-signal)"/>
+  <path d="M306.9 171.4L306.8 166.8L306.6 162.2L306.2 157.6L305.6 153.1L305.0 148.6L304.1 144.2L303.1 139.8L302.0 135.5L300.7 131.2L299.2 127.0L297.6 122.9L295.9 118.9L294.0 115.0L292.0 111.1L289.9 107.4L287.6 103.8L285.2 100.2L282.7 96.8L280.0 93.5" fill="none" stroke="var(--sim-satellite)" stroke-width="2.5" marker-end="url(#azimuth-and-elevation-satellite)"/>
+  <circle cx="180" cy="190" r="5" fill="var(--sim-observer)"/>
+  <circle cx="277.2" cy="90.3" r="7" fill="var(--sim-satellite)"/>
+  <circle cx="180" cy="57" r="3" fill="var(--sim-ink)"/>
+  <g fill="var(--sim-ink)">
+    <text x="180" y="44" text-anchor="middle">zenith, straight up</text>
+    <text x="180" y="139" text-anchor="middle">N</text>
+    <text x="330" y="195">E</text>
+    <text x="180" y="250" text-anchor="middle">S</text>
+    <text x="30" y="195" text-anchor="end">W</text>
+    <text x="172" y="212" text-anchor="middle">you</text>
+    <text x="279.2" y="76.3" text-anchor="middle">satellite</text>
+    <text x="352" y="274" text-anchor="end" fill="var(--sim-satellite)">elevation 40°: up from the horizon</text>
+    <text x="352" y="294" text-anchor="end" fill="var(--sim-signal)">azimuth 65°: clockwise from north</text>
+  </g>
+</svg>
